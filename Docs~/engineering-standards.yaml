@@ -1,0 +1,4 @@
+# Read <profile>/index.md under ENGINEERING_STANDARDS_HOME, which must be an absolute path.
+# Use ~/.engineering-standards/ when the variable is unset or empty.
+# If the index or an applicable document is missing or invalid, report it and continue unaffected work.
+profile: unity-package-csharp
