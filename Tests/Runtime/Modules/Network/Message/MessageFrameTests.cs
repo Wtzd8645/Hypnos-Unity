@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using Blanketmen.Hypnos.Network;
@@ -100,6 +101,32 @@ namespace Blanketmen.Hypnos.Tests.Network
             {
                 Assert.AreSame(reader.error, info.Exception);
             }
+        }
+
+        [Test]
+        public void DisconnectAfterSendDeliversOneEndDelimitedMessageBeforeTheTerminal()
+        {
+            using MessageServerProbe probe = new MessageServerProbe(new EndDelimitedFrameCodec());
+            TcpMessageClient<TestMessage, byte> client = new TcpMessageClient<TestMessage, byte>(
+                new EndDelimitedFrameCodec(), new TestMessageCodec());
+            Assert.IsTrue(probe.manager.Add(probe.server));
+            Assert.IsTrue(probe.manager.Add(client));
+            Assert.IsTrue(probe.manager.Initialize());
+            Assert.IsTrue(probe.server.Listen(IPAddress.Loopback, 0));
+            Assert.IsTrue(client.Connect("127.0.0.1", probe.server.LocalEndPoint.Port));
+            probe.PumpUntil(() => probe.connections.Count == 1 && client.State == ClientState.Connected);
+
+            ConnectionHandle handle = probe.connections[0];
+            probe.server.Received += (_, _) => Assert.IsEmpty(probe.disconnected);
+            Assert.AreEqual(SendResult.Success, client.Send(new TestMessage(19, "final")));
+            Assert.IsTrue(client.Disconnect());
+            probe.PumpUntil(() => probe.disconnected.Count > 0 && client.State == ClientState.Disconnected);
+
+            Assert.AreEqual(new[] { (handle, (byte)19, "final") }, probe.received);
+            Assert.AreEqual(1, probe.disconnected.Count);
+            Assert.AreEqual(handle, probe.disconnected[0].handle);
+            Assert.AreEqual(DisconnectReason.RemoteClosed, probe.disconnected[0].info.Reason);
+            Assert.AreEqual(DisconnectResult.Completed, probe.disconnected[0].info.Result);
         }
 
         [TestCase(false)]

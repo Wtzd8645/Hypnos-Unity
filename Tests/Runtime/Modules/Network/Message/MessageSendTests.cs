@@ -58,6 +58,29 @@ namespace Blanketmen.Hypnos.Tests.Network
             }
         }
 
+        private static List<string> ObserveSend(FaultyEncoder messages, FaultyWriter frames, string changeAt, Action changeTarget)
+        {
+            int caller = Environment.CurrentManagedThreadId;
+            List<string> calls = new List<string>();
+            void OnCall(string name)
+            {
+                calls.Add(name);
+                if (name == changeAt)
+                {
+                    changeAt = null;
+                    changeTarget();
+                }
+            }
+
+            messages.beforeEncode = () => OnCall("encode");
+            frames.beforeWrite = () => OnCall("write");
+            frames.Reading += (_, _) =>
+            {
+                if (Environment.CurrentManagedThreadId == caller) OnCall("read");
+            };
+            return calls;
+        }
+
         [Test]
         public void FailedEncodesAndInvalidFramesDoNotInterruptOrPartiallyEnterTheWire()
         {
@@ -112,16 +135,21 @@ namespace Blanketmen.Hypnos.Tests.Network
             Assert.IsEmpty(messages.released);
         }
 
-        [Test]
-        public void AnOutgoingFrameCannotMoveToTheReplacementClientConnectionDuringEncoding()
+        [TestCase("encode")]
+        [TestCase("encode", "write")]
+        [TestCase("encode", "write", "read")]
+        public void AnOutgoingFrameCannotMoveToTheReplacementClientConnection(params string[] expectedCalls)
         {
             using NetworkManager manager = new NetworkManager();
             TcpStreamServer server = new TcpStreamServer();
+            bool isPeerConnected = false;
             List<byte> bytes = new List<byte>();
+            server.Connected += _ => isPeerConnected = true;
+            server.Disconnected += (_, _) => isPeerConnected = false;
             server.Received += (_, chunk) => bytes.AddRange(chunk.ToArray());
             FaultyEncoder codec = new FaultyEncoder();
-            TcpMessageClient<TestMessage, byte> client = new TcpMessageClient<TestMessage, byte>(
-                new VariableFrameCodec(), codec);
+            FaultyWriter frames = new FaultyWriter();
+            TcpMessageClient<TestMessage, byte> client = new TcpMessageClient<TestMessage, byte>(frames, codec);
             Assert.IsTrue(manager.Add(server));
             Assert.IsTrue(manager.Add(client));
             Assert.IsTrue(manager.Initialize());
@@ -132,60 +160,50 @@ namespace Blanketmen.Hypnos.Tests.Network
                 Assert.IsTrue(SpinWait.SpinUntil(() =>
                 {
                     manager.Update();
-                    return client.State == state;
+                    return client.State == state && isPeerConnected == (state == ClientState.Connected);
                 }, MessageServerProbe.TimeoutMilliseconds));
             }
 
             Assert.IsTrue(client.Connect("127.0.0.1", server.LocalEndPoint.Port));
             AwaitState(ClientState.Connected);
             // Send starts outside Update, so the codec can advance delivery without reentering Update.
-            codec.beforeEncode = () =>
+            List<string> calls = ObserveSend(codec, frames, expectedCalls[^1], () =>
             {
                 Assert.IsTrue(client.Abort());
                 AwaitState(ClientState.Disconnected);
+                Assert.IsEmpty(bytes);
                 Assert.IsTrue(client.Connect("127.0.0.1", server.LocalEndPoint.Port));
                 AwaitState(ClientState.Connected);
-            };
+            });
 
-            Assert.AreNotEqual(SendResult.Success, client.Send(new TestMessage(0, "old")));
-            codec.beforeEncode = null;
+            Assert.AreEqual(SendResult.NotConnected, client.Send(new TestMessage(0, "old")));
+            Assert.AreEqual(expectedCalls, calls);
+            calls.Clear();
             Assert.AreEqual(SendResult.Success, client.Send(new TestMessage(0, "new")));
+            Assert.AreEqual(new[] { "encode", "write", "read" }, calls);
             Assert.IsTrue(client.Disconnect());
             AwaitState(ClientState.Disconnected);
             manager.Update();
             Assert.AreEqual(new byte[] { 3, 110, 101, 119 }, bytes);
         }
 
-        [TestCase(true)]
-        [TestCase(false)]
-        public void DisposalDuringSendPreventsFurtherCodecCalls(bool isEncoding)
+        [TestCase("encode")]
+        [TestCase("encode", "write")]
+        [TestCase("encode", "write", "read")]
+        public void DisposalDuringSendPreventsFurtherCodecCalls(params string[] expectedCalls)
         {
             using TcpClient peer = new TcpClient();
             FaultyWriter frames = new FaultyWriter();
             FaultyEncoder messages = new FaultyEncoder();
             using MessageServerProbe probe = new MessageServerProbe(frames, messages);
             ConnectionHandle handle = probe.Connect(peer);
-            List<string> calls = new List<string>();
-            messages.beforeEncode = () =>
-            {
-                calls.Add("encode");
-                if (isEncoding)
-                {
-                    probe.manager.Dispose();
-                }
-            };
-            frames.beforeWrite = () =>
-            {
-                calls.Add("write");
-                if (!isEncoding)
-                {
-                    probe.manager.Dispose();
-                }
-            };
-            frames.Reading += (_, _) => calls.Add("read");
+            List<string> calls = ObserveSend(messages, frames, expectedCalls[^1], probe.manager.Dispose);
 
-            Assert.AreNotEqual(SendResult.Success, probe.server.Send(handle, new TestMessage(0, "A")));
-            Assert.AreEqual(isEncoding ? new[] { "encode" } : new[] { "encode", "write" }, calls);
+            Assert.AreEqual(SendResult.NotConnected, probe.server.Send(handle, new TestMessage(0, "A")));
+            Assert.AreEqual(expectedCalls, calls);
+            int count = peer.Client.Receive(new byte[1], 0, 1, SocketFlags.None, out SocketError error);
+            if (error == SocketError.Success) Assert.AreEqual(0, count);
+            else Assert.That(error, Is.EqualTo(SocketError.ConnectionReset).Or.EqualTo(SocketError.ConnectionAborted));
         }
     }
 }

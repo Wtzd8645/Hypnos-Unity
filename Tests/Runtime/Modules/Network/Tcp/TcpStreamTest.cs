@@ -337,6 +337,75 @@ namespace Blanketmen.Hypnos.Tests.Network
 
         [TestCase(false)]
         [TestCase(true)]
+        public void FirstUpdateRespectsTheIndividualOrSharedPendingReceiveLimit(bool isShared)
+        {
+            TcpOptions options = new TcpOptions
+            {
+                StreamBufferSize = 1,
+                MaxConnections = 2,
+                MaxPendingEvents = 8,
+                MaxEventsPerUpdate = null,
+                MaxPendingReceiveBytes = isShared ? 1 : 8,
+                PerConnection = { MaxPendingEvents = 8, MaxPendingReceiveBytes = isShared ? 8 : 1 }
+            };
+            using NetworkManager manager = new NetworkManager();
+            TcpStreamServer server = new TcpStreamServer(options);
+            Assert.That(manager.Add(server) && manager.Initialize() && server.Listen(IPAddress.Loopback, 0), Is.True);
+            using Socket first = BindLoopback();
+            using Socket second = isShared ? BindLoopback() : null;
+            Socket[] peers = isShared ? new[] { first, second } : new[] { first };
+            byte[][] inputs = isShared ? new[] { new byte[] { 31 }, new byte[] { 32 } } : new[] { new byte[] { 31, 32 } };
+            List<ConnectionHandle> handles = new List<ConnectionHandle>();
+            Dictionary<ConnectionHandle, List<byte>> received = new Dictionary<ConnectionHandle, List<byte>>();
+            HashSet<ConnectionHandle> disconnected = new HashSet<ConnectionHandle>();
+            int totalBytes = 0;
+            server.Connected += handle =>
+            {
+                handles.Add(handle);
+                received.Add(handle, new List<byte>());
+            };
+            server.Received += (handle, bytes) =>
+            {
+                Assert.That(disconnected.Contains(handle), Is.False);
+                received[handle].AddRange(bytes.ToArray());
+                totalBytes += bytes.Length;
+            };
+            server.Disconnected += (handle, info) =>
+            {
+                Assert.That(disconnected.Add(handle), Is.True);
+                Assert.That(info.Reason, Is.EqualTo(DisconnectReason.RemoteClosed));
+                Assert.That(info.Result, Is.EqualTo(DisconnectResult.Completed));
+            };
+
+            for (int index = 0; index < peers.Length; ++index)
+            {
+                peers[index].Connect(server.LocalEndPoint);
+                DeliverUntil(manager, () => handles.Count > index);
+            }
+            for (int index = 0; index < peers.Length; ++index)
+            {
+                Assert.That(peers[index].Send(inputs[index]), Is.EqualTo(inputs[index].Length));
+                peers[index].Shutdown(SocketShutdown.Send);
+            }
+            // The server's EOF confirms that all input reached it while delivery was paused.
+            foreach (Socket peer in peers)
+            {
+                Assert.That(ReceiveToEnd(peer), Is.Empty);
+            }
+
+            manager.Update();
+            TcpLimits limits = isShared ? options : options.PerConnection;
+            Assert.That(totalBytes, Is.Positive.And.LessThanOrEqualTo(limits.MaxPendingReceiveBytes));
+            DeliverUntil(manager, () => disconnected.Count == peers.Length);
+            Assert.That(disconnected, Is.EquivalentTo(handles));
+            for (int index = 0; index < peers.Length; ++index)
+            {
+                Assert.That(received[handles[index]], Is.EqualTo(inputs[index]));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void OneDeadlineReportsWhetherTheLocalWriteFinished(bool shouldBlockSend)
         {
             const int LargeSend = 12 * 1024 * 1024;
