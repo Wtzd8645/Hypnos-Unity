@@ -7,6 +7,16 @@ namespace Blanketmen.Hypnos.Network
     /// Reads on the network thread can overlap writing and validation on the caller thread.
     /// Keep no connection state. Metadata must be self-contained and safe to copy.
     /// </summary>
+    /// <remarks>
+    /// Choose a format and send order that let the peer separate consecutive frames in each
+    /// direction. If a frame needs EOF to determine its end, send it last. Once that send
+    /// returns <see cref="SendResult.Success"/>, send nothing more in that direction and call
+    /// <c>Disconnect()</c> or <c>Disconnect(handle)</c> unless already closing or closed.
+    /// A rejected send imposes no such restriction. Send validates each frame in isolation.
+    /// It neither sends EOF nor tracks a final frame to prevent later sends. Further frames
+    /// may merge with it. The peer stops accepting new sends when it observes EOF, so a reply
+    /// cannot depend on decoding that final frame.
+    /// </remarks>
     public interface IFrameCodec<TFrameMetadata> where TFrameMetadata : unmanaged
     {
         /// <summary>Maximum byte count before the payload. May be zero.</summary>

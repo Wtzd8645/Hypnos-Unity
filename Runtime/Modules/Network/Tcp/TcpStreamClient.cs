@@ -21,7 +21,7 @@ namespace Blanketmen.Hypnos.Network
             return InspectStream(bytes.Length);
         }
 
-        internal override void DeliverPayload(object origin, ConnectionHandle handle, ReadOnlySpan<byte> payload, object metadata)
+        internal override void DeliverPayload(TcpSession session, ReadOnlySpan<byte> payload, object metadata)
         {
             Received?.Invoke(payload);
         }

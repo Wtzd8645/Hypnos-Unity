@@ -37,10 +37,9 @@ namespace Blanketmen.Hypnos.Network
         {
             // A codec can dispose the manager or reconnect the client. Recheck the original
             // connection before each subsequent codec call and when committing the frame.
-            SendResult state = owner.CheckSend(handle, out TcpSession target);
-            if (state != SendResult.Success)
+            if (!owner.TryGetSendTarget(handle, out TcpSession target))
             {
-                return state;
+                return SendResult.NotConnected;
             }
 
             // The single caller thread can reenter Send through any of the codecs.
@@ -64,7 +63,7 @@ namespace Blanketmen.Hypnos.Network
                     return SendResult.EncodeFailed;
                 }
 
-                if (!CanContinueSend(handle, target))
+                if (!owner.TryGetSendTarget(handle, out _, target))
                 {
                     return SendResult.NotConnected;
                 }
@@ -88,7 +87,7 @@ namespace Blanketmen.Hypnos.Network
                     return SendResult.TooLarge;
                 }
 
-                if (!CanContinueSend(handle, target))
+                if (!owner.TryGetSendTarget(handle, out _, target))
                 {
                     return SendResult.NotConnected;
                 }
@@ -115,11 +114,6 @@ namespace Blanketmen.Hypnos.Network
                 isSending = false;
                 ArrayPool<byte>.Shared.Return(buffer);
             }
-        }
-
-        private bool CanContinueSend(ConnectionHandle handle, TcpSession target)
-        {
-            return owner.CheckSend(handle, out TcpSession current) == SendResult.Success && current == target;
         }
 
         internal IncomingFrame Inspect(ReadOnlySpan<byte> input, bool endOfInput)
@@ -156,7 +150,7 @@ namespace Blanketmen.Hypnos.Network
             }
         }
 
-        internal void Deliver(object origin, ConnectionHandle handle, ReadOnlySpan<byte> payload, object metadata)
+        internal void Deliver(TcpSession session, ReadOnlySpan<byte> payload, object metadata)
         {
             TMessage message;
             bool isDecoded;
@@ -166,19 +160,19 @@ namespace Blanketmen.Hypnos.Network
             }
             catch (Exception error)
             {
-                owner.FailDecode(origin, error);
+                owner.FailDecode(session, error);
                 throw;
             }
             if (!isDecoded)
             {
-                owner.FailDecode(origin, null);
+                owner.FailDecode(session, null);
                 return;
             }
 
             Exception original = null;
             try
             {
-                onReceived(handle, message);
+                onReceived(session.handle, message);
             }
             catch (Exception error)
             {

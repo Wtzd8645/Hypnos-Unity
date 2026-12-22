@@ -9,7 +9,6 @@ namespace Blanketmen.Hypnos.Network
         // Nonblocking sockets never leave an outstanding operation using module memory.
         // The manager can interrupt this idle delay for caller operations and returned capacity.
         private const int PollMilliseconds = 4;
-        private const int WriteChunkBytes = 64 * 1024;
 
         private readonly Dictionary<ConnectionHandle, TcpSession> sessions = new Dictionary<ConnectionHandle, TcpSession>();
         private readonly List<TcpSession> active = new List<TcpSession>();
@@ -20,6 +19,9 @@ namespace Blanketmen.Hypnos.Network
         private int pendingSends;
         private int pendingSendBytes;
         private int pendingReceiveBytes;
+
+        private bool shouldRetryWaiting;
+        private bool hasInvalidWaitingPayloads;
 
         internal object Gate { get; } = new object();
         internal TcpOptions Options { get; }
@@ -43,7 +45,7 @@ namespace Blanketmen.Hypnos.Network
         internal abstract void StopEndpoint();
         internal abstract void DispatchControl(TcpEvent evt);
         internal abstract IncomingFrame Inspect(ReadOnlySpan<byte> bytes, bool endOfInput);
-        internal abstract void DeliverPayload(object origin, ConnectionHandle handle, ReadOnlySpan<byte> payload, object metadata);
+        internal abstract void DeliverPayload(TcpSession session, ReadOnlySpan<byte> payload, object metadata);
 
         internal IncomingFrame InspectStream(int count)
         {
@@ -59,7 +61,7 @@ namespace Blanketmen.Hypnos.Network
                 failures.Attempt(StopEndpoint);
                 foreach (TcpSession session in sessions.Values)
                 {
-                    if (!session.hasEnded) failures.Attempt(session.socket.Dispose);
+                    failures.Attempt(session.Stop);
                 }
             }
             failures.ThrowIfAny(null);
@@ -69,9 +71,7 @@ namespace Blanketmen.Hypnos.Network
         {
             foreach (TcpSession session in sessions.Values)
             {
-                session.input = null;
-                session.sends.Clear();
-                session.sendBytes = 0;
+                session.ReleaseBuffers();
             }
             sessions.Clear();
             active.Clear();
@@ -95,23 +95,26 @@ namespace Blanketmen.Hypnos.Network
             bool hasProgress = false;
             foreach (TcpSession session in active)
             {
+                ReadOnlySpan<byte> input;
+                bool endOfInput;
                 lock (Gate)
                 {
                     if (!IsRunning) break;
                     FlushWaiting();
                     // A previous session's post may have flushed this snapshot entry's terminal.
-                    if (session.hasEnded && !sessions.ContainsKey(session.handle)) continue;
+                    if (session.HasEnded && (!sessions.TryGetValue(session.handle, out TcpSession current) || current != session))
+                        continue;
                     hasProgress |= AdvanceTransport(session);
+                    input = session.GetInput(out endOfInput);
                 }
 
-                ProcessInput(session);
+                ProcessInput(session, input, endOfInput);
                 lock (Gate)
                 {
                     if (!IsRunning) break;
                     AdvanceClose(session);
-                    if (session.hasEnded && !session.isWaiting && session.count == 0)
+                    if (session.TryPrepareTerminal())
                     {
-                        session.input = null;
                         Post(new TcpEvent(TcpEventKind.Disconnected, session));
                     }
                 }
@@ -123,38 +126,41 @@ namespace Blanketmen.Hypnos.Network
 
         internal void Establish(Socket socket, ConnectionHandle handle)
         {
-            TcpSession session = new TcpSession(socket, handle, ReceiveCapacity);
+            TcpSession session = new TcpSession(socket, handle, ReceiveCapacity, individual, Options.DisconnectTimeout);
             sessions.Add(handle, session);
             Post(new TcpEvent(TcpEventKind.Connected, session));
         }
 
-        internal SendResult CheckSend(ConnectionHandle handle, out TcpSession target)
+        internal bool TryGetSendTarget(ConnectionHandle handle, out TcpSession target, TcpSession original = null)
         {
             lock (Gate)
             {
-                target = null;
-                return IsRunning && sessions.TryGetValue(handle, out target) && !target.isClosing
-                    ? SendResult.Success : SendResult.NotConnected;
+                return TryGetSendTargetLocked(handle, original, out target);
             }
+        }
+
+        private bool TryGetSendTargetLocked(ConnectionHandle handle, TcpSession original, out TcpSession target)
+        {
+            target = null;
+            return IsRunning && sessions.TryGetValue(handle, out target) && target.CanSend &&
+                (original == null || target == original);
         }
 
         internal SendResult SendCore(ConnectionHandle handle, ReadOnlySpan<byte> bytes, TcpSession target = null)
         {
             lock (Gate)
             {
-                if (CheckSend(handle, out TcpSession session) != SendResult.Success || target != null && session != target)
+                if (!TryGetSendTargetLocked(handle, target, out TcpSession session))
                     return SendResult.NotConnected;
                 if (bytes.Length > TcpOptions.MaxBufferSize || bytes.Length > Options.MaxPendingSendBytes ||
                     bytes.Length > individual.MaxPendingSendBytes)
                     return SendResult.TooLarge;
-                if (pendingSends >= Options.MaxPendingSends || session.sends.Count >= individual.MaxPendingSends ||
-                    bytes.Length > Options.MaxPendingSendBytes - pendingSendBytes ||
-                    bytes.Length > individual.MaxPendingSendBytes - session.sendBytes)
+                if (pendingSends >= Options.MaxPendingSends || bytes.Length > Options.MaxPendingSendBytes - pendingSendBytes ||
+                    !session.HasSendCapacity(bytes.Length))
                     return SendResult.Busy;
                 // No bytes need a writable socket or an entry retained past this call.
                 if (bytes.IsEmpty) return SendResult.Success;
-                session.sends.Enqueue(bytes.ToArray());
-                session.sendBytes += bytes.Length;
+                session.EnqueueSend(bytes);
                 pendingSendBytes += bytes.Length;
                 ++pendingSends;
             }
@@ -164,25 +170,34 @@ namespace Blanketmen.Hypnos.Network
 
         private bool AdvanceTransport(TcpSession session)
         {
-            CheckDeadline(session);
-            if (session.hasEnded) return false;
+            if (CheckDeadline(session)) return false;
 
             // A transient write failure cannot prevent a read or FIN on the other direction.
             bool hasProgress = false;
             try
             {
-                hasProgress = Write(session);
+                hasProgress = session.TryWrite(out int releasedBytes);
+                if (releasedBytes > 0)
+                {
+                    pendingSendBytes -= releasedBytes;
+                    --pendingSends;
+                }
             }
             catch (SocketException error)
             {
                 HandleSocketError(session, error);
             }
 
-            CheckDeadline(session);
-            if (session.hasEnded) return hasProgress;
+            if (CheckDeadline(session)) return hasProgress;
             try
             {
-                hasProgress |= Read(session);
+                // Resolve time spent in Receive before committing FIN or a protocol error.
+                bool hasRead = session.TryRead(probe, out int received);
+                if (CheckDeadline(session) || !hasRead) return hasProgress;
+                DisconnectReason? reason = session.CommitRead(received);
+                if (!reason.HasValue) return true;
+                StartClosing(session, reason.Value);
+                if (reason == DisconnectReason.ProtocolError) End(session, DisconnectResult.Aborted);
             }
             catch (SocketException error)
             {
@@ -196,94 +211,22 @@ namespace Blanketmen.Hypnos.Network
             if (error.SocketErrorCode == SocketError.WouldBlock || error.SocketErrorCode == SocketError.Interrupted)
                 return;
             CheckDeadline(session);
-            session.info.SocketError = error.SocketErrorCode;
-            if (session.hasEnded) return;
+            session.RecordSocketError(error.SocketErrorCode);
+            if (session.HasEnded) return;
             StartClosing(session, DisconnectReason.TransportError);
             End(session, DisconnectResult.Failed);
         }
 
-        private bool Write(TcpSession session)
+        private void ProcessInput(TcpSession session, ReadOnlySpan<byte> input, bool endOfInput)
         {
-            if (session.sends.Count == 0 || !session.socket.Poll(0, SelectMode.SelectWrite)) return false;
-            byte[] bytes = session.sends.Peek();
-            int remaining = Math.Min(WriteChunkBytes, bytes.Length - session.sendOffset);
-            session.sendOffset += session.socket.Send(bytes, session.sendOffset, remaining, SocketFlags.None);
-
-            if (session.sendOffset == bytes.Length)
+            while (!input.IsEmpty && IsRunning)
             {
-                session.sends.Dequeue();
-                session.sendOffset = 0;
-                session.sendBytes -= bytes.Length;
-                pendingSendBytes -= bytes.Length;
-                --pendingSends;
-            }
-            return true;
-        }
-
-        private bool Read(TcpSession session)
-        {
-            if (session.hasRemoteEnd || !session.socket.Poll(0, SelectMode.SelectRead)) return false;
-            // A waiting prefix must survive until delivery. A full EOF-bound frame
-            // needs a one-byte probe to distinguish FIN from an oversized frame.
-            bool hasPrefix = session.isWaiting || session.count > 0 && !session.needsInput;
-            bool shouldPeek = hasPrefix || session.count == session.input.Length;
-            if (!shouldPeek && session.start > 0)
-            {
-                Buffer.BlockCopy(session.input, session.start, session.input, 0, session.count);
-                session.start = 0;
-            }
-
-            int received = shouldPeek
-                ? session.socket.Receive(probe, SocketFlags.Peek)
-                : session.socket.Receive(session.input, session.count, session.input.Length - session.count, SocketFlags.None);
-
-            // The deadline may have elapsed inside the socket call. Resolve it
-            // before either FIN or a newly observed protocol error can win.
-            CheckDeadline(session);
-            if (session.hasEnded) return false;
-            if (received == 0)
-            {
-                session.hasRemoteEnd = true;
-                session.needsInput = false;
-                StartClosing(session, DisconnectReason.RemoteClosed);
-                return false;
-            }
-            if (hasPrefix) return false;
-            if (shouldPeek)
-            {
-                session.info.ProtocolError = ProtocolError.TooLarge;
-                session.count = 0;
-                StartClosing(session, DisconnectReason.ProtocolError);
-                End(session, DisconnectResult.Aborted);
-                return false;
-            }
-
-            session.needsInput = false;
-            session.count += received;
-            return true;
-        }
-
-        private void ProcessInput(TcpSession session)
-        {
-            while (IsRunning && session.count > 0 && !session.isWaiting)
-            {
-                lock (Gate)
-                {
-                    if (!IsRunning) return;
-                    if (session.info.HasDecodeFailed || session.needsInput && session.hasEnded)
-                    {
-                        session.count = 0;
-                        return;
-                    }
-                    if (session.needsInput) return;
-                }
-
                 IncomingFrame frame;
                 try
                 {
                     // User codecs may run concurrently with sending and may block.
                     // The pump owns the input buffer until this call has exited.
-                    frame = Inspect(session.input.AsSpan(session.start, session.count), session.hasRemoteEnd);
+                    frame = Inspect(input, endOfInput);
                 }
                 catch (Exception exception)
                 {
@@ -291,8 +234,7 @@ namespace Blanketmen.Hypnos.Network
                     {
                         if (!IsRunning) return;
                         CheckDeadline(session);
-                        session.info.Exception ??= exception;
-                        session.count = 0;
+                        session.FailInspection(exception);
                         StartClosing(session, DisconnectReason.CodecError);
                         End(session, DisconnectResult.Aborted);
                     }
@@ -302,35 +244,17 @@ namespace Blanketmen.Hypnos.Network
                 {
                     if (!IsRunning) return;
                     CheckDeadline(session);
-                    if (session.info.HasDecodeFailed)
+                    if (!session.AcceptFrame(frame.Status, out bool isInvalid))
                     {
-                        session.count = 0;
-                        return;
-                    }
-                    if (frame.Status == FrameStatus.Invalid || frame.Status == FrameStatus.TooLarge)
-                    {
-                        session.count = 0;
-                        session.info.ProtocolError = frame.Status == FrameStatus.Invalid
-                            ? ProtocolError.InvalidFrame : ProtocolError.TooLarge;
-                        StartClosing(session, DisconnectReason.ProtocolError);
-                        End(session, DisconnectResult.Aborted);
-                        return;
-                    }
-
-                    if (frame.Status != FrameStatus.Complete)
-                    {
-                        if (session.hasRemoteEnd || session.hasEnded)
+                        if (isInvalid)
                         {
-                            session.info.HasIncompleteTail = session.hasRemoteEnd;
-                            session.count = 0;
-                        }
-                        else
-                        {
-                            session.needsInput = true;
+                            StartClosing(session, DisconnectReason.ProtocolError);
+                            End(session, DisconnectResult.Aborted);
                         }
                         return;
                     }
                     Post(new TcpEvent(TcpEventKind.Payload, session) { frame = frame });
+                    input = session.GetInput(out endOfInput);
                 }
             }
         }
@@ -340,9 +264,7 @@ namespace Blanketmen.Hypnos.Network
             lock (Gate)
             {
                 if (!IsRunning || !sessions.TryGetValue(handle, out TcpSession session) ||
-                    session.hasEnded || session.HasFinishedTransport || session.isClosing && !shouldAbort) return false;
-                CheckDeadline(session);
-                if (session.hasEnded) return false;
+                    !session.CanClose(shouldAbort) || CheckDeadline(session)) return false;
                 StartClosing(session, DisconnectReason.LocalClosed);
                 if (shouldAbort) End(session, DisconnectResult.Aborted);
                 WakeWorker();
@@ -354,77 +276,46 @@ namespace Blanketmen.Hypnos.Network
 
         private void StartClosing(TcpSession session, DisconnectReason reason)
         {
-            if (session.isClosing) return;
-            session.isClosing = true;
-            session.closing.Start();
-            session.info.Reason = reason;
-            OnClosing();
+            if (session.TryStartClosing(reason)) OnClosing();
         }
 
         private void AdvanceClose(TcpSession session)
         {
-            CheckDeadline(session);
-            if (session.hasEnded || !session.isClosing || session.sends.Count > 0) return;
-            if (!session.hasSentEnd)
+            try
             {
-                try
-                {
-                    session.socket.Shutdown(SocketShutdown.Send);
-                }
-                catch (SocketException error)
-                {
-                    HandleSocketError(session, error);
-                    return;
-                }
-                CheckDeadline(session);
-                if (session.hasEnded) return;
-                session.hasSentEnd = true;
+                DisconnectResult? result = session.AdvanceClose();
+                if (result.HasValue) End(session, result.Value);
             }
-            if (session.hasRemoteEnd) End(session, DisconnectResult.Completed);
+            catch (SocketException error)
+            {
+                HandleSocketError(session, error);
+            }
         }
 
-        private void CheckDeadline(TcpSession session)
+        private bool CheckDeadline(TcpSession session)
         {
-            // An EOF-bound frame can still be in the codec after the handshake completed.
-            if (session.HasFinishedTransport) return;
-            if (!session.hasEnded && session.isClosing && session.closing.Elapsed >= Options.DisconnectTimeout)
-            {
-                End(session, session.hasSentEnd ? DisconnectResult.RemoteCloseTimeout : DisconnectResult.SendTimeout);
-            }
+            DisconnectResult? result = session.TimeoutResult;
+            if (result.HasValue) End(session, result.Value);
+            return session.HasEnded;
         }
 
         private void End(TcpSession session, DisconnectResult result)
         {
-            if (session.hasEnded) return;
-            session.hasEnded = true;
-            session.info.Result = result;
-            session.socket.Dispose();
-            pendingSends -= session.sends.Count;
-            pendingSendBytes -= session.sendBytes;
-            session.sends.Clear();
-            session.sendBytes = 0;
+            if (!session.TryEnd(result, out int releasedSends, out int releasedBytes)) return;
+            pendingSends -= releasedSends;
+            pendingSendBytes -= releasedBytes;
         }
 
-        internal void FailDecode(object origin, Exception error)
+        internal void FailDecode(TcpSession session, Exception error)
         {
             // A queued event can outlive the socket and reuse of its server slot.
             // Never look up the current occupant when retiring an older decode.
-            TcpSession session = (TcpSession)origin;
             lock (Gate)
             {
                 CheckDeadline(session);
-                session.info.HasDecodeFailed = true;
-                if (error == null)
-                {
-                    if (session.info.ProtocolError == ProtocolError.None)
-                        session.info.ProtocolError = ProtocolError.DecodeFailed;
-                    StartClosing(session, DisconnectReason.ProtocolError);
-                }
-                else
-                {
-                    session.info.Exception ??= error;
-                    StartClosing(session, DisconnectReason.CodecError);
-                }
+                DisconnectReason reason = session.FailDecode(error);
+                if (session.HasWaitingPayload) hasInvalidWaitingPayloads = true;
+                StartClosing(session, reason);
                 End(session, DisconnectResult.Aborted);
                 WakeWorker();
             }
@@ -434,64 +325,62 @@ namespace Blanketmen.Hypnos.Network
         // until the queue slot and both receive budgets are available together.
         internal void Post(TcpEvent evt)
         {
-            if (evt.kind == TcpEventKind.ListenStopped) ++WaitingListenerStops;
-            else evt.session.isWaiting = true;
-            waiting.AddLast(evt);
+            // Capacity can return while Inspect runs outside Gate.
             FlushWaiting();
+            if (Admit(evt) || !IsRunning) return;
+            if (evt.kind == TcpEventKind.ListenStopped) ++WaitingListenerStops;
+            else evt.session.WaitForAdmission();
+            waiting.AddLast(evt);
         }
 
         private void FlushWaiting()
         {
+            if (!shouldRetryWaiting && !hasInvalidWaitingPayloads) return;
+            shouldRetryWaiting = false;
             LinkedListNode<TcpEvent> node = waiting.First;
-            while (node != null && AdmittedEvents < MaxPendingEvents)
+            while (node != null && (hasInvalidWaitingPayloads || AdmittedEvents < MaxPendingEvents))
             {
                 LinkedListNode<TcpEvent> next = node.Next;
                 TcpEvent evt = node.Value;
-                TcpSession session = evt.session;
-                if (evt.kind == TcpEventKind.ListenStopped)
+                // Failed decodes retire their blocked payload even when the FIFO is full.
+                if (evt.kind == TcpEventKind.Payload && evt.session.info.HasDecodeFailed)
                 {
-                    if (!Admit(evt)) return;
-                    --WaitingListenerStops;
+                    evt.session.DiscardWaitingPayload();
                     waiting.Remove(node);
-                    node = next;
-                    continue;
                 }
-
-                if (evt.kind == TcpEventKind.Payload && session.info.HasDecodeFailed)
+                else if (Admit(evt))
                 {
-                    session.isWaiting = false;
-                    session.count = 0;
-                    waiting.Remove(node);
-                    node = next;
-                    continue;
-                }
-                int length = evt.frame.Length;
-                if (session.events < individual.MaxPendingEvents &&
-                    length <= individual.MaxPendingReceiveBytes - session.receiveBytes &&
-                    length <= Options.MaxPendingReceiveBytes - pendingReceiveBytes)
-                {
-                    if (evt.kind == TcpEventKind.Payload)
-                    {
-                        evt.payload = session.input.AsSpan(session.start + evt.frame.Offset, length).ToArray();
-                    }
-                    if (!Admit(evt)) return;
-                    ++session.events;
-                    session.receiveBytes += length;
-                    pendingReceiveBytes += length;
-                    session.start += evt.frame.Consumed;
-                    session.count -= evt.frame.Consumed;
-                    session.isWaiting = false;
-                    if (evt.kind == TcpEventKind.Disconnected) sessions.Remove(session.handle);
+                    if (evt.kind == TcpEventKind.ListenStopped) --WaitingListenerStops;
                     waiting.Remove(node);
                 }
                 node = next;
             }
+            hasInvalidWaitingPayloads = false;
         }
 
         internal bool Admit(TcpEvent evt)
         {
-            if (!TryEnqueue(evt)) return false;
+            if (AdmittedEvents >= MaxPendingEvents) return false;
+            TcpSession session = evt.session;
+            int length = evt.frame.Length;
+            if (session != null && (!session.CanAdmit(length) ||
+                length > Options.MaxPendingReceiveBytes - pendingReceiveBytes)) return false;
+            if (evt.kind == TcpEventKind.Payload)
+            {
+                evt.payload = session.CopyPayload(evt.frame);
+            }
+            if (!TryEnqueue(evt))
+            {
+                evt.payload = null;
+                return false;
+            }
             ++AdmittedEvents;
+            if (session != null)
+            {
+                session.CommitAdmission(evt);
+                pendingReceiveBytes += length;
+                if (evt.kind == TcpEventKind.Disconnected) sessions.Remove(session.handle);
+            }
             return true;
         }
 
@@ -500,8 +389,8 @@ namespace Blanketmen.Hypnos.Network
             lock (Gate)
             {
                 --AdmittedEvents;
-                TcpSession session = ((TcpEvent)evt).session;
-                if (session != null) --session.events;
+                ((TcpEvent)evt).session?.ReleaseEventSlot();
+                if (waiting.Count > 0) shouldRetryWaiting = true;
             }
         }
 
@@ -511,7 +400,7 @@ namespace Blanketmen.Hypnos.Network
             if (item.kind == TcpEventKind.Payload)
             {
                 if (item.session.info.HasDecodeFailed) return;
-                DeliverPayload(item.session, item.session.handle, item.payload, item.frame.Metadata);
+                DeliverPayload(item.session, item.payload, item.frame.Metadata);
             }
             else
             {
@@ -526,7 +415,9 @@ namespace Blanketmen.Hypnos.Network
             lock (Gate)
             {
                 pendingReceiveBytes -= item.payload.Length;
-                item.session.receiveBytes -= item.payload.Length;
+                item.session.ReleasePayload(item.payload.Length);
+                if (waiting.Count > 0 && item.payload.Length > 0 && AdmittedEvents < MaxPendingEvents)
+                    shouldRetryWaiting = true;
                 item.payload = null;
             }
         }
