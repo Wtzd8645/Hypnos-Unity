@@ -22,7 +22,6 @@ namespace Blanketmen.Hypnos.UI
         public const string HideClipName = "Hide";
         public const string OnUiAnimationCompleteFunctionName = "OnUiAnimationComplete";
 
-        internal UiBase nextNode;
         internal float elapsedTimeAfterClosed;
 
         protected string uiAnimationSuffix = string.Empty; // NOTE: 提供給有多種動畫時使用

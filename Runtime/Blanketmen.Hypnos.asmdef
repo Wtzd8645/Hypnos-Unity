@@ -2,6 +2,8 @@
     "name": "Blanketmen.Hypnos",
     "rootNamespace": "Blanketmen.Hypnos",
     "references": [
+        "Blanketmen.Hypnos.Resource",
+        "UniTask",
         "Unity.InputSystem",
         "Unity.TextMeshPro"
     ],

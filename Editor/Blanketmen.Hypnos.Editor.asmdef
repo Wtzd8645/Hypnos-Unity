@@ -2,14 +2,14 @@
     "name": "Blanketmen.Hypnos.Editor",
     "rootNamespace": "Blanketmen.Hypnos.Editor",
     "references": [
+        "UniTask",
         "Blanketmen.Hypnos",
         "Blanketmen.Hypnos.Audio",
+        "Blanketmen.Hypnos.Resource",
         "Unity.TextMeshPro",
         "Unity.TextMeshPro.Editor",
         "Unity.ScriptableBuildPipeline",
-        "Unity.ScriptableBuildPipeline.Editor",
-        "Unity.Timeline",
-        "Unity.Timeline.Editor"
+        "Unity.ScriptableBuildPipeline.Editor"
     ],
     "includePlatforms": [
         "Editor"

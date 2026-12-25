@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace Blanketmen.Hypnos.Editor.Build
@@ -15,8 +14,6 @@ namespace Blanketmen.Hypnos.Editor.Build
 
         public const string BuildConfigDirectoryName = "Build";
         public const string BuildConfigFileName = "BuildConfig.xml";
-        public const string ReleaseDirectoryName = "Releases";
-        public const string EditionDirectoryName = "{0}_{1}"; // 0: ID, 1: Name.
         public const string ExecutableDirectoryName = "Executable";
 
         public static string GetBuildConfigPath()
@@ -27,34 +24,24 @@ namespace Blanketmen.Hypnos.Editor.Build
         public static string GetExecutablePath(EditionConfig config)
         {
             return Path.Combine(
-                Directory.GetCurrentDirectory(),
-                ReleaseDirectoryName,
-                string.Format(EditionDirectoryName, config.id.ToString(), config.name),
+                config.GetDirectoryPath(Path.Combine(Directory.GetCurrentDirectory(), EditionConfig.ReleaseDirectoryName)),
                 ExecutableDirectoryName,
                 $"{config.version}.{config.buildVersion}");
         }
 
-        public static void SaveConfig(BuildConfig config)
+        private static BuildConfig LoadConfig()
         {
             try
             {
-                ResourceManager.AssetConfigArchiver.Save(config, GetBuildConfigPath());
+                return BuildConfigFile.Load(GetBuildConfigPath())
+                    ?? throw new InvalidDataException("The build configuration is null.");
             }
-            catch (Exception e)
+            catch (FileNotFoundException)
             {
-                Logging.Error($"Save BuildConfig failed. Exception: {e.Message}", nameof(BuildEditor));
+                return new BuildConfig();
             }
-        }
-
-        public static BuildConfig LoadConfig()
-        {
-            try
+            catch (DirectoryNotFoundException)
             {
-                return ResourceManager.AssetConfigArchiver.Load<BuildConfig>(GetBuildConfigPath());
-            }
-            catch (Exception e)
-            {
-                Logging.Warning($"[BuildEditor] Load BuildConfig failed. Exception: {e.Message}");
                 return new BuildConfig();
             }
         }
@@ -119,8 +106,7 @@ namespace Blanketmen.Hypnos.Editor.Build
                 scenes = FetchEnabledScenePaths(),
                 locationPathName = outputPath
             };
-            BuildReport report = BuildPipeline.BuildPlayer(options);
-            return report.summary.result == BuildResult.Succeeded;
+            return ContentPlayerProcessor.Build(config, options);
         }
     }
 }

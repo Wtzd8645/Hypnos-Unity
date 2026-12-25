@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <Style src="ContentBuildWindow.uss" />
+    <ui:VisualElement name="Window_Content">
+        <ui:VisualElement name="Toolbar_Content">
+            <ui:Label name="Title_Edition" class="heading" />
+            <ui:Button name="Button_Refresh" text="Refresh preview" />
+            <ui:Button name="Button_BuildContent" text="Build Content" />
+        </ui:VisualElement>
+        <ui:ScrollView name="ScrollView_Content">
+            <ui:VisualElement name="List_Issues" />
+            <ui:Foldout name="Panel_Report" text="Last successful content build" value="false" />
+            <ui:Label name="Heading_Files" class="heading" />
+            <ui:VisualElement name="List_Files" />
+        </ui:ScrollView>
+    </ui:VisualElement>
+</ui:UXML>

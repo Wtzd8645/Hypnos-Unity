@@ -1,0 +1,46 @@
+#Window_Content {
+    flex-grow: 1;
+    padding: 6px;
+}
+
+#Toolbar_Content {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+#Toolbar_Content Button {
+    height: 24px;
+}
+
+#Title_Edition {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+#ScrollView_Content {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+Label {
+    white-space: normal;
+}
+
+.heading {
+    font-size: 14px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+.file-heading {
+    -unity-font-style: bold;
+}
+
+#List_Files > VisualElement {
+    padding: 5px;
+    margin-bottom: 4px;
+    background-color: rgba(128, 128, 128, 0.12);
+}

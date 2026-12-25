@@ -1,7 +1,7 @@
 using System;
-using System.IO;
 using UnityEditor;
 using UnityEditor.IMGUI.Controls;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,18 +11,6 @@ namespace Blanketmen.Hypnos.Editor.Build
     {
         private const string EditorName = "Build Editor";
         private const string VisualTreeAssetName = "BuildEditor";
-
-        private const string EditionListContainerName = "EditionListContainer";
-        private const string EditionSaveBtnName = "EditionSaveBtn";
-        private const string EditionAddBtnName = "EditionAddBtn";
-        private const string EditionRemoveBtnName = "EditionRemoveBtn";
-        private const string EditionConfigGroupName = "EditionConfigGroup";
-        private const string EditionIdFieldName = "EditionIdField";
-        private const string VersionFieldName = "VersionField";
-        private const string BuildVersionFieldName = "BuildVersionField";
-        private const string PlatformEnumFieldName = "PlatformEnumField";
-        private const string AssetConfigEditBtnName = "AssetConfigEditBtn";
-        private const string EditionBuildBtnName = "EditionBuildBtn";
 
         [MenuItem(EnvironmentConfig.ProjectDir + EditorName, false, (int)EditorId.Build)]
         private static void ShowWindow()
@@ -35,87 +23,230 @@ namespace Blanketmen.Hypnos.Editor.Build
 
         private VisualElement editionConfigView;
         private IntegerField editionIdField;
-        private TextInputBaseField<string> versionField;
+        private TextField versionField;
         private IntegerField buildVersionField;
         private EnumField platformField;
 
+        private VisualElement groups;
+        private ObjectField addGroupField;
+
+        private ContentBuildWindow contentWindow;
+
         private BuildConfig config;
-        private EditionItem selectedEditionitem;
+        private EditionItem selectedEdition;
 
         private void OnEnable()
         {
-            titleContent.text = EditorName;
+            titleContent = new GUIContent(EditorName);
+            minSize = new Vector2(600, 300);
+            selectedEdition = null;
+            rootVisualElement.Clear();
+            try
+            {
+                config = LoadConfig();
+            }
+            catch (Exception error)
+            {
+                rootVisualElement.Add(new HelpBox(
+                    $"Cannot read {GetBuildConfigPath()}\n{error.GetBaseException().Message}\nFix the file and reopen the window.",
+                    HelpBoxMessageType.Error) { name = "Message_ConfigError" });
+                return;
+            }
             VisualTreeAsset visualTree = Resources.Load<VisualTreeAsset>(VisualTreeAssetName);
             if (visualTree == null)
             {
-                return;
+                throw new InvalidOperationException($"Cannot load {VisualTreeAssetName}.uxml.");
             }
 
             visualTree.CloneTree(rootVisualElement);
-            config = LoadConfig();
-            SetEditionlListView();
+            SetEditionListView();
             SetEditionOperationButtons();
             SetEditionConfigView();
             Refresh();
         }
 
-        public BuildConfig FetchData()
+        private void OnProjectChange()
         {
-            config ??= new BuildConfig();
-            config.editionConfigs = editionTreeView.FetchData();
-            return config;
+            if (selectedEdition != null)
+            {
+                RefreshGroups(selectedEdition.Data);
+            }
         }
 
-        public void Refresh()
+        private void OnDisable()
         {
-            if (selectedEditionitem == null)
+            if (contentWindow != null)
             {
-                editionIdField.value = -1;
+                contentWindow.ShowPreview(null);
+            }
+        }
+
+        private bool SaveConfig()
+        {
+            try
+            {
+                // A file replaced while the window was open may no longer be readable.
+                LoadConfig();
+                config.editionConfigs = editionTreeView.FetchData();
+                BuildConfigFile.Save(config, GetBuildConfigPath());
+                return true;
+            }
+            catch (Exception error)
+            {
+                EditorUtility.DisplayDialog(EditorName,
+                    $"Cannot save {GetBuildConfigPath()}\n{error.GetBaseException().Message}", "OK");
+                return false;
+            }
+        }
+
+        private void Refresh()
+        {
+            editionTreeView.Reload();
+            editionConfigView.style.display = selectedEdition == null ? DisplayStyle.None : DisplayStyle.Flex;
+            rootVisualElement.Q<Button>("Button_RemoveEdition").SetEnabled(selectedEdition != null);
+            if (selectedEdition == null)
+            {
+                groups.Clear();
             }
             else
             {
-                editionIdField.value = selectedEditionitem.Data.id;
-                versionField.value = selectedEditionitem.Data.version;
-                buildVersionField.value = selectedEditionitem.Data.buildVersion;
-                platformField.SetValueWithoutNotify(selectedEditionitem.Data.platform);
+                EditionConfig edition = selectedEdition.Data;
+                editionIdField.SetValueWithoutNotify(edition.id);
+                versionField.SetValueWithoutNotify(edition.version);
+                buildVersionField.SetValueWithoutNotify(edition.buildVersion);
+                platformField.SetValueWithoutNotify(edition.platform);
+                RefreshGroups(edition);
             }
-            editionTreeView.Reload();
-            editionConfigView.visible = selectedEditionitem != null;
+            RefreshPreview();
         }
 
-        private void SetEditionlListView()
+        private void RefreshGroups(EditionConfig edition)
+        {
+            groups.Clear();
+            for (int i = 0; i < edition.groupGuids.Count; ++i)
+            {
+                int index = i;
+                string guid = edition.groupGuids[index];
+                string path = string.IsNullOrEmpty(guid) ? "" : AssetDatabase.GUIDToAssetPath(guid);
+                AssetGroupSettings group = string.IsNullOrEmpty(path) ? null : AssetDatabase.LoadAssetAtPath<AssetGroupSettings>(path);
+                VisualElement item = new VisualElement { name = $"Item_{index + 1}" };
+                VisualElement row = new VisualElement { name = "Container_Reference" };
+                row.AddToClassList("row");
+                ObjectField field = new ObjectField
+                {
+                    name = "Input_Group",
+                    objectType = typeof(AssetGroupSettings),
+                    allowSceneObjects = false,
+                    value = group
+                };
+                field.AddToClassList("fill");
+                field.RegisterValueChangedCallback(evt => OnGroupChanged(index, evt.newValue));
+                row.Add(field);
+                row.Add(new Button(() => OnGroupChanged(index, null)) { name = "Button_RemoveGroup", text = "Remove" });
+                item.Add(row);
+                if (group == null)
+                {
+                    item.Add(new HelpBox($"Missing group settings [{index}] {guid}", HelpBoxMessageType.Error)
+                    {
+                        name = "Message_MissingGroup"
+                    });
+                }
+                groups.Add(item);
+            }
+        }
+
+        private void RefreshPreview()
+        {
+            if (contentWindow != null)
+            {
+                contentWindow.ShowPreview(selectedEdition?.Data);
+            }
+        }
+
+        private void OnPreviewClick()
+        {
+            contentWindow = GetWindow<ContentBuildWindow>();
+            RefreshPreview();
+        }
+
+        private void OnBuildContentClick()
+        {
+            contentWindow = GetWindow<ContentBuildWindow>();
+            contentWindow.Build(selectedEdition.Data);
+        }
+
+        private void SetEditionListView()
         {
             editionTreeView = new EditionTreeView(new TreeViewState(), this);
             editionTreeView.SetData(config);
-            editionListContainer = rootVisualElement.Q<IMGUIContainer>(EditionListContainerName);
+            editionListContainer = rootVisualElement.Q<IMGUIContainer>("List_Editions");
             editionListContainer.onGUIHandler = OnEditionListContainerGui;
         }
 
         private void SetEditionOperationButtons()
         {
-            Button btn = rootVisualElement.Q<Button>(EditionSaveBtnName);
-            btn.clicked += OnEditionSaveClick;
-            btn = rootVisualElement.Q<Button>(EditionAddBtnName);
-            btn.clicked += OnEditionAddClick;
-            btn = rootVisualElement.Q<Button>(EditionRemoveBtnName);
-            btn.clicked += OnEditionRemoveClick;
-            btn = rootVisualElement.Q<Button>(EditionBuildBtnName);
-            btn.clicked += OnBuildClick;
+            rootVisualElement.Q<Button>("Button_Save").clicked += OnEditionSaveClick;
+            rootVisualElement.Q<Button>("Button_AddEdition").clicked += OnEditionAddClick;
+            rootVisualElement.Q<Button>("Button_RemoveEdition").clicked += OnEditionRemoveClick;
+            rootVisualElement.Q<Button>("Button_Preview").clicked += OnPreviewClick;
+            rootVisualElement.Q<Button>("Button_BuildContent").clicked += OnBuildContentClick;
+            rootVisualElement.Q<Button>("Button_BuildPlayer").clicked += OnBuildClick;
         }
 
         private void SetEditionConfigView()
         {
-            editionConfigView = rootVisualElement.Q<VisualElement>(EditionConfigGroupName);
-            editionIdField = rootVisualElement.Q<IntegerField>(EditionIdFieldName);
-            versionField = rootVisualElement.Q<TextInputBaseField<string>>(VersionFieldName);
+            editionConfigView = rootVisualElement.Q("Panel_Configuration");
+            // Unity moved these fields from UnityEditor.UIElements to UnityEngine.UIElements.
+            editionIdField = new IntegerField("ID") { name = "Input_EditionId", isReadOnly = true };
+            editionConfigView.Q("Container_EditionId").Add(editionIdField);
+            versionField = editionConfigView.Q<TextField>("Input_Version");
             versionField.RegisterValueChangedCallback(OnCustomVersionChanged);
-            buildVersionField = rootVisualElement.Q<IntegerField>(BuildVersionFieldName);
+            VisualElement settings = editionConfigView.Q("Container_BuildSettings");
+            buildVersionField = new IntegerField("Build Version") { name = "Input_BuildVersion" };
             buildVersionField.RegisterValueChangedCallback(OnBuildVersionChanged);
-            platformField = rootVisualElement.Q<EnumField>(PlatformEnumFieldName);
+            settings.Add(buildVersionField);
+            platformField = new EnumField("Platform", EditorUserBuildSettings.activeBuildTarget) { name = "Input_Platform" };
             platformField.RegisterValueChangedCallback(OnEditionPlatformChanged);
+            settings.Add(platformField);
 
-            Button btn = rootVisualElement.Q<Button>(AssetConfigEditBtnName);
-            btn.clicked += OnAssetConfigEditClick;
+            groups = editionConfigView.Q("List_Groups");
+            addGroupField = editionConfigView.Q<ObjectField>("Input_AddGroup");
+            addGroupField.objectType = typeof(AssetGroupSettings);
+            addGroupField.allowSceneObjects = false;
+            addGroupField.RegisterValueChangedCallback(OnGroupAdded);
+        }
+
+        private void OnGroupAdded(ChangeEvent<UnityEngine.Object> evt)
+        {
+            if (evt.newValue == null || selectedEdition == null)
+            {
+                return;
+            }
+            addGroupField.SetValueWithoutNotify(null);
+            OnGroupChanged(selectedEdition.Data.groupGuids.Count, evt.newValue);
+        }
+
+        private void OnGroupChanged(int index, UnityEngine.Object group)
+        {
+            EditionConfig edition = selectedEdition.Data;
+            if (group == null)
+            {
+                edition.groupGuids.RemoveAt(index);
+            }
+            else
+            {
+                string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(group));
+                if (index == edition.groupGuids.Count)
+                {
+                    edition.groupGuids.Add(guid);
+                }
+                else
+                {
+                    edition.groupGuids[index] = guid;
+                }
+            }
+            RefreshGroups(edition);
+            RefreshPreview();
         }
 
         private void OnEditionListContainerGui()
@@ -125,8 +256,10 @@ namespace Blanketmen.Hypnos.Editor.Build
 
         private void OnEditionSaveClick()
         {
-            SaveConfig(FetchData());
-            EditorUtility.DisplayDialog("[BuildEditor]", "Saved BuildConfig successfully.", "Confirm");
+            if (SaveConfig())
+            {
+                EditorUtility.DisplayDialog(EditorName, "Saved BuildConfig successfully.", "OK");
+            }
         }
 
         private void OnEditionAddClick()
@@ -142,87 +275,79 @@ namespace Blanketmen.Hypnos.Editor.Build
 
         private void OnEditionRemoveClick()
         {
-            if (selectedEditionitem == null)
+            if (selectedEdition == null)
             {
                 return;
             }
 
-            selectedEditionitem.parent.children.Remove(selectedEditionitem);
-            selectedEditionitem = null;
+            selectedEdition.parent.children.Remove(selectedEdition);
+            selectedEdition = null;
             Refresh();
         }
 
         public void OnEditionItemSelected(EditionItem item)
         {
-            selectedEditionitem = item;
+            selectedEdition = item;
             Refresh();
         }
 
         public void OnEditionItemRename(EditionItem item, string newName)
         {
-            string oldAssetEditorConfigPath = AssetEditor.GetAssetEditorConfigPath(item.Data);
             item.Rename(newName);
-
-            if (File.Exists(oldAssetEditorConfigPath))
-            {
-                File.Move(oldAssetEditorConfigPath, AssetEditor.GetAssetEditorConfigPath(item.Data));
-            }
-            SaveConfig(FetchData());
+            RefreshPreview();
+            SaveConfig();
         }
 
         private void OnCustomVersionChanged(ChangeEvent<string> evt)
         {
-            if (selectedEditionitem == null)
+            if (selectedEdition == null)
             {
                 return;
             }
 
-            selectedEditionitem.Data.version = evt.newValue;
+            selectedEdition.Data.version = evt.newValue;
         }
 
         private void OnBuildVersionChanged(ChangeEvent<int> evt)
         {
-            if (selectedEditionitem == null)
+            if (selectedEdition == null)
             {
                 return;
             }
 
-            selectedEditionitem.Data.buildVersion = evt.newValue;
+            selectedEdition.Data.buildVersion = evt.newValue;
         }
 
         private void OnEditionPlatformChanged(ChangeEvent<Enum> evt)
         {
-            if (selectedEditionitem == null)
+            if (selectedEdition == null)
             {
                 return;
             }
 
-            selectedEditionitem.Data.platform = (BuildTarget)evt.newValue;
-        }
-
-        private void OnAssetConfigEditClick()
-        {
-            AssetEditor.ShowWindow(selectedEditionitem.Data);
+            selectedEdition.Data.platform = (BuildTarget)evt.newValue;
+            RefreshPreview();
         }
 
         private void OnBuildClick()
         {
-            if (selectedEditionitem == null)
+            if (selectedEdition == null)
             {
-                Logging.Error($"There is no edition seleted.", nameof(BuildEditor));
                 return;
             }
 
-            if (!BuildExecutable(selectedEditionitem.Data))
+            if (!BuildExecutable(selectedEdition.Data))
             {
                 EditorUtility.DisplayDialog("[BuildEditor]", "Build the executable failed.", "Confirm");
                 return;
             }
 
-            ++selectedEditionitem.Data.buildVersion;
-            SaveConfig(config);
+            ++selectedEdition.Data.buildVersion;
             Refresh();
-            EditorUtility.DisplayDialog("[BuildEditor]", "Build the executable successfully.", "Confirm");
+            if (SaveConfig())
+            {
+                EditorUtility.DisplayDialog(EditorName, "Built the executable successfully.", "OK");
+            }
         }
     }
 }

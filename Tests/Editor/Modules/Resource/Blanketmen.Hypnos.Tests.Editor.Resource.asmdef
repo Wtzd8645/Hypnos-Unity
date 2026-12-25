@@ -1,0 +1,29 @@
+{
+    "name": "Blanketmen.Hypnos.Tests.Editor.Resource",
+    "rootNamespace": "Blanketmen.Hypnos.Tests.Editor.Resource",
+    "references": [
+        "Blanketmen.Hypnos",
+        "Blanketmen.Hypnos.Tests.Resource",
+        "Unity.ScriptableBuildPipeline.Editor",
+        "Blanketmen.Hypnos.Resource",
+        "Blanketmen.Hypnos.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "UniTask"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

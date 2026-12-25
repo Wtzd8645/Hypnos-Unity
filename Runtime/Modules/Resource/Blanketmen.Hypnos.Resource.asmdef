@@ -1,0 +1,16 @@
+{
+    "name": "Blanketmen.Hypnos.Resource",
+    "rootNamespace": "Blanketmen.Hypnos.Resource",
+    "references": [
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
