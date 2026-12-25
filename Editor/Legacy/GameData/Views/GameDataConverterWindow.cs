@@ -113,7 +113,7 @@ namespace Blanketmen.Hypnos.Editor.GameData
             {
                 int index = setting.bytesOutputPath.IndexOf("/Assets");
                 string str = setting.bytesOutputPath.Substring(index, setting.bytesOutputPath.Length - index);
-                Logging.Info(str);
+                Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(GameDataConverterWindow), str);
                 GetInfoFromFiles();
             }
             EditorGUILayout.EndHorizontal();
@@ -170,7 +170,7 @@ namespace Blanketmen.Hypnos.Editor.GameData
         {
             if (setting == null)
             {
-                Logging.Error("GameDataConverterSetting is null.", nameof(GameDataConverterWindow));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(GameDataConverterWindow), "GameDataConverterSetting is null.");
                 return;
             }
 
@@ -182,7 +182,7 @@ namespace Blanketmen.Hypnos.Editor.GameData
             }
             catch (Exception e)
             {
-                Logging.Error($"{e.Message}", nameof(GameDataConverterWindow));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(GameDataConverterWindow), $"{e.Message}");
                 return;
             }
 
@@ -196,7 +196,7 @@ namespace Blanketmen.Hypnos.Editor.GameData
         {
             if (setting == null)
             {
-                Logging.Error("GameDataConverterSetting is null.", nameof(GameDataConverterWindow));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(GameDataConverterWindow), "GameDataConverterSetting is null.");
                 return;
             }
 

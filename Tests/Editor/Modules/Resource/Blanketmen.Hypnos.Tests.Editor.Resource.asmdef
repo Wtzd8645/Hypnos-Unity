@@ -3,6 +3,7 @@
     "rootNamespace": "Blanketmen.Hypnos.Tests.Editor.Resource",
     "references": [
         "Blanketmen.Hypnos",
+        "Blanketmen.Hypnos.Foundation",
         "Blanketmen.Hypnos.Tests.Resource",
         "Unity.ScriptableBuildPipeline.Editor",
         "Blanketmen.Hypnos.Resource",

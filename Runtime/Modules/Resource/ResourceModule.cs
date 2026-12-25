@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using UnityEngine;
 
 namespace Blanketmen.Hypnos.Resource
 {
@@ -27,15 +26,15 @@ namespace Blanketmen.Hypnos.Resource
 #endif
             storage ??= new ContentStorage(options.StorageDirectory, CreateInstaller());
             ContentVersions versions = new ContentVersions(storage, new ContentDownloads(options, storage));
-            return (versions, new ManifestContentProvider(storage, versions, options.Protections));
+            return (versions, new ManifestContentProvider(storage, versions, options.Protections, options.LogCategory));
         }
 
         private static IInstallerContent CreateInstaller()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            return new PackagedInstallerContent(Application.streamingAssetsPath + "/" + InstallerLayout.DirectoryName);
+            return new PackagedInstallerContent(EnvironmentManager.StreamingAssetsPath + "/" + InstallerLayout.DirectoryName);
 #else
-            return new FileInstallerContent(Path.Combine(Application.streamingAssetsPath, InstallerLayout.DirectoryName));
+            return new FileInstallerContent(Path.Combine(EnvironmentManager.StreamingAssetsPath, InstallerLayout.DirectoryName));
 #endif
         }
 

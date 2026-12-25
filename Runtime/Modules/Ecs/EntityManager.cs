@@ -4,9 +4,11 @@ namespace Blanketmen.Hypnos
     {
         public static EntityManager Instance { get; private set; }
 
+        private readonly IdGenerator idGenerator = new IdGenerator();
+
         public ulong GetNewEntity()
         {
-            return IdGenerator.Get();
+            return idGenerator.Get();
         }
     }
 }

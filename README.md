@@ -1,8 +1,8 @@
 # Hypnos
 
 Hypnos is a Unity package for games that need reusable [runtime code](Runtime/)
-for input, networking, audio, local storage, resource loading, and game flow. It also
-includes [Editor tools](Editor/).
+for input, networking, audio, local storage, resource loading, game flow, and
+logging. It also includes [Editor tools](Editor/).
 
 ## Install from a local checkout
 

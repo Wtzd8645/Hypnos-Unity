@@ -196,7 +196,7 @@ namespace Blanketmen.Hypnos.Editor
                 provider.GenerateCodeFromCompileUnit(compileUnit, sw, options);
             }
 
-            Logging.Info("Generate C# code successfully.");
+            Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(CSharpGenerator), "Generate C# code successfully.");
         }
     }
 }

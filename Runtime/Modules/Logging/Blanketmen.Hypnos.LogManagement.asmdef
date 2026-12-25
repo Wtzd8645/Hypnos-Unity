@@ -1,0 +1,16 @@
+{
+    "name": "Blanketmen.Hypnos.LogManagement",
+    "rootNamespace": "Blanketmen.Hypnos.LogManagement",
+    "references": [
+        "Blanketmen.Hypnos.Foundation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -2,6 +2,7 @@
     "name": "Blanketmen.Hypnos.Resource",
     "rootNamespace": "Blanketmen.Hypnos.Resource",
     "references": [
+        "Blanketmen.Hypnos.Foundation",
         "UniTask"
     ],
     "includePlatforms": [],

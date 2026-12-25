@@ -36,7 +36,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Hide)
             {
-                Logging.Warning($"[InteractableUiBase] Show UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(InteractableUiBase), "Show UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 showCompleteCb?.Invoke(this);
                 return;
             }
@@ -58,7 +59,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Hide)
             {
-                Logging.Warning($"[InteractableUiBase] Show UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(InteractableUiBase), "Show UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 return;
             }
 
@@ -78,7 +80,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Show)
             {
-                Logging.Warning($"[InteractableUiBase] Hide UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(InteractableUiBase), "Hide UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 hideCompleteCb?.Invoke(this);
                 return;
             }
@@ -99,7 +102,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Show)
             {
-                Logging.Warning($"[InteractableUiBase] Hide UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(InteractableUiBase), "Hide UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 return;
             }
 

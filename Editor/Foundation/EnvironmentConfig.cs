@@ -50,11 +50,12 @@ namespace Blanketmen.Hypnos.Editor
         
         private void OnEnable()
         {
-            usedAssamblyNames ??= new string[4]
+            usedAssamblyNames ??= new string[]
             {
                 EnvironmentManager.UnityEngineAssemblyName,
                 UnityEditorAssemblyName,
                 EnvironmentManager.FrameworkAssemblyName,
+                "Blanketmen.Hypnos.Foundation",
                 FrameworkEditorAssemblyName
             };
         }

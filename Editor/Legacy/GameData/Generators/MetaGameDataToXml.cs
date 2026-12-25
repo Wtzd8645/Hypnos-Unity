@@ -41,7 +41,7 @@ namespace Blanketmen.Hypnos.Editor.GameData
             rootElement.SetAttribute("Length", metadata.rowValues.Count.ToString());
 
             xmlDoc.Save(setting.bytesOutputPath + "/" + metadata.sheetName + XmlExtension);
-            Logging.Info("Generate XML successfully.");
+            Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(MetaGameDataToXml), "Generate XML successfully.");
         }
     }
 }

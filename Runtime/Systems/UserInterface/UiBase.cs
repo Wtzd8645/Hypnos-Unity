@@ -119,7 +119,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Hide)
             {
-                Logging.Warning($"[UiBase] Show UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(UiBase), "Show UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 showCompleteCb?.Invoke(this);
                 return;
             }
@@ -140,7 +141,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Hide)
             {
-                Logging.Warning($"[UiBase] Show UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(UiBase), "Show UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 return;
             }
 
@@ -163,7 +165,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Show)
             {
-                Logging.Warning($"[UiBase] Hide UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(UiBase), "Hide UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 hideCompleteCb?.Invoke(this);
                 return;
             }
@@ -183,7 +186,8 @@ namespace Blanketmen.Hypnos.UI
         {
             if (DisplayState != UiDisplayState.Show)
             {
-                Logging.Warning($"[UiBase] Hide UI at wrong state. Name: {gameObject.name}, State: {DisplayState}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(UiBase), "Hide UI at wrong state.",
+                    ("Name", gameObject.name), ("State", DisplayState.ToString()));
                 return;
             }
 

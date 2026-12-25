@@ -193,7 +193,7 @@ namespace Blanketmen.Hypnos.Editor.GameData
                 provider.GenerateCodeFromCompileUnit(compileUnit, sw, options);
             }
 
-            Logging.Info("Generate C# code successfully.");
+            Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(MetaGameDataToCSharp), "Generate C# code successfully.");
         }
     }
 }

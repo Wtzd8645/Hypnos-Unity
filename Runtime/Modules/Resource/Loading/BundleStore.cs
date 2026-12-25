@@ -32,7 +32,7 @@ namespace Blanketmen.Hypnos.Resource
 
         // Returns false only if the Play Mode session ends before the open request completes.
         private static async UniTask<bool> OpenBundleAsync(Entry entry, IBundleProtection protection, string location,
-            uint crc, CancellationToken session)
+            uint crc, CancellationToken session, uint logCategory)
         {
 #if UNITY_EDITOR
             try
@@ -40,7 +40,7 @@ namespace Blanketmen.Hypnos.Resource
                 session.ThrowIfCancellationRequested();
                 UniTaskCompletionSource<ProtectedBundle> delivery = new UniTaskCompletionSource<ProtectedBundle>();
                 using CancellationTokenRegistration registration = session.Register(() => delivery.TrySetCanceled(session));
-                DeliverAsync(protection.OpenAsync(location, crc), delivery).Forget();
+                DeliverAsync(protection.OpenAsync(location, crc), delivery, logCategory).Forget();
                 entry.opened = await delivery.Task;
             }
             catch (OperationCanceledException) when (session.IsCancellationRequested)
@@ -56,7 +56,8 @@ namespace Blanketmen.Hypnos.Resource
 #if UNITY_EDITOR
         // Unity can discard an open request without completing it. Keep only the
         // handoff alive if the native request outlives the Play Mode session.
-        private static async UniTask DeliverAsync(UniTask<ProtectedBundle> opening, UniTaskCompletionSource<ProtectedBundle> delivery)
+        private static async UniTask DeliverAsync(UniTask<ProtectedBundle> opening,
+            UniTaskCompletionSource<ProtectedBundle> delivery, uint logCategory)
         {
             ProtectedBundle opened;
             try
@@ -67,7 +68,7 @@ namespace Blanketmen.Hypnos.Resource
             {
                 if (!delivery.TrySetException(error) && !(error is OperationCanceledException))
                 {
-                    Debug.LogException(error);
+                    Logging.ReportException(logCategory, error);
                 }
                 return;
             }
@@ -108,11 +109,13 @@ namespace Blanketmen.Hypnos.Resource
         private readonly Dictionary<string, UniTaskCompletionSource> unloading = new Dictionary<string, UniTaskCompletionSource>();
         private readonly ContentStorage storage;
         private readonly IReadOnlyDictionary<string, IBundleProtection> protections;
+        private readonly uint logCategory;
 
-        public BundleStore(ContentStorage storage, IReadOnlyDictionary<string, IBundleProtection> protections)
+        public BundleStore(ContentStorage storage, IReadOnlyDictionary<string, IBundleProtection> protections, uint logCategory)
         {
             this.storage = storage;
             this.protections = protections;
+            this.logCategory = logCategory;
         }
 
         public void Retain(string hash)
@@ -179,7 +182,7 @@ namespace Blanketmen.Hypnos.Resource
             Exception failure = null;
             try
             {
-                if (!await OpenBundleAsync(entry, protection, location, file.Crc.Value, session))
+                if (!await OpenBundleAsync(entry, protection, location, file.Crc.Value, session, logCategory))
                 {
                     return new ResourceResult<AssetBundle>(ResourceFailure.Canceled);
                 }

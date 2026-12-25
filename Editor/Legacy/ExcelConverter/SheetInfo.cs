@@ -47,13 +47,13 @@ namespace Blanketmen.Hypnos.Editor
         {
             if (string.IsNullOrEmpty(className))
             {
-                Logging.Error($"Class name is not valid. Sheet: {sheetName}", nameof(SheetInfo));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(SheetInfo), $"Class name is not valid. Sheet: {sheetName}");
                 return false;
             }
 
             if (fieldInfos.Count == 0)
             {
-                Logging.Error($"Field info is not valid. Sheet: {sheetName}", nameof(SheetInfo));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(SheetInfo), $"Field info is not valid. Sheet: {sheetName}");
                 return false;
             }
 
@@ -65,7 +65,7 @@ namespace Blanketmen.Hypnos.Editor
         {
             if (firstValueRowIndex > LastRowIndex)
             {
-                Logging.Error($"{sheetName} No data row to parse. LastRowNum: {LastRowIndex}", nameof(SheetInfo));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(SheetInfo), $"{sheetName} No data row to parse. LastRowNum: {LastRowIndex}");
                 return false;
             }
             return true;

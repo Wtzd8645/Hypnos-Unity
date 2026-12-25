@@ -2,6 +2,8 @@
     "name": "Blanketmen.Hypnos.Editor",
     "rootNamespace": "Blanketmen.Hypnos.Editor",
     "references": [
+        "Blanketmen.Hypnos.Foundation",
+        "Blanketmen.Hypnos.LogManagement",
         "UniTask",
         "Blanketmen.Hypnos",
         "Blanketmen.Hypnos.Audio",

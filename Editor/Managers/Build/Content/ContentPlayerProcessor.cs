@@ -21,7 +21,7 @@ namespace Blanketmen.Hypnos.Editor.Build
             string staging = Path.GetFullPath(Path.Combine("Library", "Hypnos", Guid.NewGuid().ToString("N")));
             if (!new ContentBuilder().TryPrepareInstaller(edition, staging, out string error))
             {
-                Logging.Error(error, nameof(BuildEditor));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ContentPlayerProcessor), error);
                 return false;
             }
             activeDirectory = staging;
@@ -39,7 +39,7 @@ namespace Blanketmen.Hypnos.Editor.Build
                 }
                 catch (Exception errorDuringCleanup)
                 {
-                    UnityEngine.Debug.LogWarning($"Failed to remove '{staging}': {errorDuringCleanup}");
+                    Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(ContentPlayerProcessor), $"Failed to remove '{staging}': {errorDuringCleanup}");
                 }
             }
         }

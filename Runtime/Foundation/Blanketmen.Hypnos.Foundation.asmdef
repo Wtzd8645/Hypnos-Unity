@@ -1,0 +1,16 @@
+{
+    "name": "Blanketmen.Hypnos.Foundation",
+    "rootNamespace": "Blanketmen.Hypnos",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Blanketmen.Hypnos.Core.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

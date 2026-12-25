@@ -168,7 +168,7 @@ namespace Blanketmen.Hypnos.Editor
         {
             if (setting == null)
             {
-                Logging.Error("setting is null.", nameof(ExcelConverterWindow));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ExcelConverterWindow), "setting is null.");
                 return;
             }
 
@@ -180,7 +180,7 @@ namespace Blanketmen.Hypnos.Editor
             }
             catch (Exception e)
             {
-                Logging.Error($"{e.Message}", nameof(ExcelConverterWindow));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ExcelConverterWindow), $"{e.Message}");
                 return;
             }
 
@@ -202,7 +202,7 @@ namespace Blanketmen.Hypnos.Editor
         {
             if (string.IsNullOrEmpty(setting.bytesOutputPath))
             {
-                Logging.Error("Output path is empty.", nameof(ExcelConverterWindow));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ExcelConverterWindow), "Output path is empty.");
                 return;
             }
 

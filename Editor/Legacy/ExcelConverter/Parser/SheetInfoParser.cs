@@ -36,7 +36,7 @@ namespace Blanketmen.Hypnos.Editor
         {
             if (workbook == null)
             {
-                Logging.Info("Workbook is null.");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(SheetInfoParser), "Workbook is null.");
                 return new List<SheetInfo>();
             }
 
@@ -111,7 +111,7 @@ namespace Blanketmen.Hypnos.Editor
         {
             if (sheetInfo.classRow == null)
             {
-                Logging.Warning($"[ExcelParser] classRow is null. Sheet: {sheetInfo.sheetName}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(SheetInfoParser), $"classRow is null. Sheet: {sheetInfo.sheetName}");
                 return;
             }
 
@@ -122,7 +122,7 @@ namespace Blanketmen.Hypnos.Editor
         {
             if (sheetInfo.typeRow == null || sheetInfo.nameRow == null)
             {
-                Logging.Warning($"[ExcelParser] typeRow or nameRow is null. Sheet: {sheetInfo.sheetName}");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(SheetInfoParser), $"typeRow or nameRow is null. Sheet: {sheetInfo.sheetName}");
                 return;
             }
 
@@ -141,7 +141,7 @@ namespace Blanketmen.Hypnos.Editor
                 Type fieldType = Type.GetType("System." + typeStr);
                 if (fieldType == null)
                 {
-                    Logging.Warning($"[ExcelParser] Can't get type at column {i - 1}. Sheet: {sheetInfo.sheetName}");
+                    Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(SheetInfoParser), $"Can't get type at column {i - 1}. Sheet: {sheetInfo.sheetName}");
                     continue;
                 }
 
@@ -160,7 +160,7 @@ namespace Blanketmen.Hypnos.Editor
 
                 if (fieldInfos.Contains(fieldInfo))
                 {
-                    Logging.Error($"FieldName is duplicate at column {i - 1}. Sheet: {sheetInfo.sheetName}", nameof(SheetInfoParser));
+                    Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(SheetInfoParser), $"FieldName is duplicate at column {i - 1}. Sheet: {sheetInfo.sheetName}");
                     continue;
                 }
 

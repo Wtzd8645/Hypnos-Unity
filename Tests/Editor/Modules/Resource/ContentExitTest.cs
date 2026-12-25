@@ -17,6 +17,21 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
     [Category("Behavior")]
     public sealed class ContentExitTest : ContentBuildFixture
     {
+        private sealed class LateFailureReceiver : ILogReceiver
+        {
+            public uint category;
+
+            public void Receive(LogEntry entry)
+            {
+                if (entry.Content.Contains("Late bundle failure"))
+                {
+                    category = entry.Category;
+                }
+                // Let Logging forward the original entry to the Console for LogAssert.
+                throw new InvalidOperationException();
+            }
+        }
+
         private sealed class Header : IBundleBuildProtection, IBundleProtection, IDisposable
         {
             private int attempts;
@@ -108,10 +123,12 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
 
         private IEnumerator CheckBundleShutdown(bool withProtection)
         {
+            const uint Category = 16u;
+            LateFailureReceiver receiver = new LateFailureReceiver();
             Header header = new Header("exit");
             string installer = Path.Combine(releases, "installer", "Hypnos");
             AssetBundle[] initial = Resources.FindObjectsOfTypeAll<AssetBundle>();
-            ResourceModule module = new ResourceModule(new ResourceOptions(releases, protections: new[] { header }),
+            ResourceModule module = new ResourceModule(new ResourceOptions(releases, protections: new[] { header }, logCategory: Category),
                 new ContentStorage(releases, new FileInstallerContent(installer)));
             ResourceModule loading = new ResourceModule(new ResourceOptions(Path.Combine(releases, "loading"), editorContent: EditorContent.Direct));
             ResourceModule active = new ResourceModule(new ResourceOptions(Path.Combine(releases, "active"), editorContent: EditorContent.Direct));
@@ -188,18 +205,21 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                 if (withProtection)
                 {
                     Assert.AreEqual(1, header.released, "Previously held protection");
-                    LogAssert.Expect(LogType.Exception, new Regex("IOException: Late bundle failure"));
+                    LogAssert.Expect(LogType.Error, new Regex("IOException: Late bundle failure"));
+                    Logging.AttachReceiver(receiver);
                     header.resume.TrySetResult();
                     while (header.released < header.opened && EditorApplication.timeSinceStartup < deadline)
                     {
                         yield return null;
                     }
                     Assert.AreEqual(header.opened, header.released, "Late delivery from protection");
+                    Assert.AreEqual(Category, receiver.category, "Late bundle failure category");
                 }
                 Assert.IsEmpty(Resources.FindObjectsOfTypeAll<AssetBundle>().Except(initial));
             }
             finally
             {
+                Logging.DetachReceiver(receiver);
                 Application.quitting -= OnQuit;
                 active.EndAsync().Forget();
                 loading.EndAsync().Forget();

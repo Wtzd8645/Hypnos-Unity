@@ -57,14 +57,14 @@ namespace Blanketmen.Hypnos.Editor.GameData
                         workbook = new XSSFWorkbook(fs);
                         break;
                     default:
-                        Logging.Error($"The file is not xls or xlsx format. File: {fileName}", nameof(ExcelToMetaGameData));
+                        Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ExcelToMetaGameData), $"The file is not xls or xlsx format. File: {fileName}");
                         break;
                 }
             }
 
             if (workbook == null)
             {
-                Logging.Info("Workbook is null.");
+                Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(ExcelToMetaGameData), "Workbook is null.");
                 return;
             }
 

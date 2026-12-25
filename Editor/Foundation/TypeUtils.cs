@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 
-namespace Blanketmen.Hypnos
+namespace Blanketmen.Hypnos.Editor
 {
     public static class TypeUtils
     {

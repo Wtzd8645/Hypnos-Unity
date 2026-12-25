@@ -36,7 +36,8 @@ namespace Blanketmen.Hypnos.UI
 
         private static void ReportFailure(Type uiType, string assetId, string reason)
         {
-            Logging.Error($"Cannot create {uiType} from '{assetId}': {reason}.", nameof(UiManager));
+            Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(UiManager), "Cannot create UI.",
+                ("Type", uiType.ToString()), ("AssetId", assetId), ("Reason", reason));
         }
 
         [Header("General Settings")]
@@ -168,7 +169,8 @@ namespace Blanketmen.Hypnos.UI
             BindingResourceAttribute attr = GetBindingResourceAttribute(uiType);
             if (attr == null)
             {
-                Logging.Error($"The type does not have BindingResourceAttribute. Type: {uiType}", nameof(UiManager));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(UiManager),
+                    "The type does not have BindingResourceAttribute.", ("Type", uiType.ToString()));
                 loadedCb?.Invoke(null);
                 return;
             }
@@ -214,7 +216,8 @@ namespace Blanketmen.Hypnos.UI
                 }
                 if (result.Failure == ResourceFailure.Canceled)
                 {
-                    Logging.Info($"Cannot create {creation.uiType} from '{creation.assetId}': {result.Failure}.", (int)LogChannel.UI);
+                    Logging.Record(LogLevel.Info, Logging.HypnosCategory, nameof(UiManager), "UI creation did not complete.",
+                        ("Type", creation.uiType.ToString()), ("AssetId", creation.assetId), ("Reason", result.Failure.ToString()));
                     return;
                 }
                 if (!result.IsSuccess)
@@ -283,7 +286,8 @@ namespace Blanketmen.Hypnos.UI
                 }
                 catch (Exception error)
                 {
-                    Logging.Error($"Callback for {creation.uiType} from '{creation.assetId}' failed: {error}", nameof(UiManager));
+                    Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(UiManager), "UI callback failed.",
+                        ("Type", creation.uiType.ToString()), ("AssetId", creation.assetId), ("Error", error.ToString()));
                 }
             }
         }
@@ -319,7 +323,8 @@ namespace Blanketmen.Hypnos.UI
             {
                 Type type = ui.GetType();
                 BindingResourceAttribute binding = GetBindingResourceAttribute(type);
-                Logging.Error($"Cannot release {type} from '{binding?.AssetId}': {error}", nameof(UiManager));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(UiManager), "Cannot release UI.",
+                    ("Type", type.ToString()), ("AssetId", binding?.AssetId), ("Error", error.ToString()));
             }
             finally
             {
@@ -351,7 +356,7 @@ namespace Blanketmen.Hypnos.UI
                 }
                 catch (Exception error)
                 {
-                    Debug.LogException(error);
+                    Logging.ReportException(Logging.HypnosCategory, error);
                 }
             }
             foreach (UiBase ui in retired)
@@ -366,7 +371,7 @@ namespace Blanketmen.Hypnos.UI
                 }
                 catch (Exception error)
                 {
-                    Debug.LogException(error);
+                    Logging.ReportException(Logging.HypnosCategory, error);
                 }
                 creation.cancellation.Dispose();
                 Notify(creation, null);
@@ -378,7 +383,8 @@ namespace Blanketmen.Hypnos.UI
             BindingResourceAttribute attr = GetBindingResourceAttribute(uiType);
             if (attr == null)
             {
-                Logging.Error($"The type does not have BindingResourceAttribute. Type: {uiType}", nameof(UiManager));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(UiManager),
+                    "The type does not have BindingResourceAttribute.", ("Type", uiType.ToString()));
                 completeCb?.Invoke(null);
                 return;
             }
@@ -403,7 +409,7 @@ namespace Blanketmen.Hypnos.UI
         private void CalculateSafeArea()
         {
             Rect safeArea = Screen.safeArea;
-            Vector2 screenSize = new Vector2(Screen.width, Screen.height);
+            Vector2 screenSize = EnvironmentManager.ScreenResolution;
             Rect safeAreaRatio = new Rect(
                 safeArea.x / screenSize.x,
                 safeArea.y / screenSize.y,
@@ -417,7 +423,8 @@ namespace Blanketmen.Hypnos.UI
                 canvasSize.x * safeAreaRatio.width,
                 canvasSize.y * safeAreaRatio.height);
 
-            Logging.Info($"CanvasSafeArea: {CanvasSafeArea}", (int)LogChannel.UI);
+            Logging.Debug(LogLevel.Verbose, Logging.HypnosCategory, nameof(UiManager), "Calculated canvas safe area.",
+                (nameof(CanvasSafeArea), CanvasSafeArea.ToString()));
         }
     }
 }

@@ -99,11 +99,11 @@ namespace Blanketmen.Hypnos.Resource
             path => SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive));
 
         public ManifestContentProvider(ContentStorage storage, ContentVersions versions,
-            IReadOnlyDictionary<string, IBundleProtection> protections)
+            IReadOnlyDictionary<string, IBundleProtection> protections, uint logCategory)
         {
             this.storage = storage;
             this.versions = versions;
-            bundles = new BundleStore(storage, protections);
+            bundles = new BundleStore(storage, protections, logCategory);
         }
 
         public ResourceResult<IContentLocation> Locate(string assetId, ContentKind kind)

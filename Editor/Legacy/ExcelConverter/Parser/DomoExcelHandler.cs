@@ -63,7 +63,7 @@ namespace Blanketmen.Hypnos.Editor
 
             if (mainSheet == null)
             {
-                Logging.Error("Can't find main sheet.", nameof(DomoExcelHandler));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "Can't find main sheet.");
                 return false;
             }
 
@@ -108,13 +108,13 @@ namespace Blanketmen.Hypnos.Editor
 
             if ((varTypeList.Count != varNameList.Count) || (varTypeList.Count == 0) || (varNameList.Count == 0))
             {
-                Logging.Error("Column num not valid. Type: " + varTypeList.Count + " Name: " + varNameList.Count, nameof(DomoExcelHandler));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "Column num not valid. Type: " + varTypeList.Count + " Name: " + varNameList.Count);
                 return false;
             }
 
             if (rowCount > lastRowNumber)
             {
-                Logging.Error("No data row to parse. LastRowNum: " + lastRowNumber, nameof(DomoExcelHandler));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "No data row to parse. LastRowNum: " + lastRowNumber);
                 return false;
             }
 
@@ -133,21 +133,21 @@ namespace Blanketmen.Hypnos.Editor
                 ICell cell = iRow.GetCell(i);
                 if (cell == null)
                 {
-                    Logging.Info("Type row has " + (i - 1) + " column.");
+                    Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DomoExcelHandler), "Type row has " + (i - 1) + " column.");
                     return;
                 }
 
                 str = GetCellString(cell);
                 if (string.IsNullOrEmpty(str))
                 {
-                    Logging.Info("Type row has " + (i - 1) + " column.");
+                    Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DomoExcelHandler), "Type row has " + (i - 1) + " column.");
                     return;
                 }
 
                 Type type = Type.GetType("System." + str);
                 if (type == null)
                 {
-                    Logging.Error("Can't find type at column " + (i - 1), nameof(DomoExcelHandler));
+                    Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "Can't find type at column " + (i - 1));
                     return;
                 }
 
@@ -166,20 +166,20 @@ namespace Blanketmen.Hypnos.Editor
                 ICell cell = iRow.GetCell(i);
                 if (cell == null)
                 {
-                    Logging.Info("Name row has " + (i - 1) + " column.");
+                    Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DomoExcelHandler), "Name row has " + (i - 1) + " column.");
                     return;
                 }
 
                 str = GetCellString(cell);
                 if (string.IsNullOrEmpty(str))
                 {
-                    Logging.Info("Name row has " + (i - 1) + " column.");
+                    Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DomoExcelHandler), "Name row has " + (i - 1) + " column.");
                     return;
                 }
 
                 if (varNameList.Contains(str))
                 {
-                    Logging.Error("Name is duplicate at " + (i - 1) + " column.", nameof(DomoExcelHandler));
+                    Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "Name is duplicate at " + (i - 1) + " column.");
                     return;
                 }
 
@@ -191,13 +191,13 @@ namespace Blanketmen.Hypnos.Editor
         {
             if ((varTypeList.Count != varNameList.Count) || (varTypeList.Count == 0) || (varNameList.Count == 0))
             {
-                Logging.Error("Column num not valid. Type: " + varTypeList.Count + " Name: " + varNameList.Count, nameof(DomoExcelHandler));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "Column num not valid. Type: " + varTypeList.Count + " Name: " + varNameList.Count);
                 return;
             }
 
             if (firstValueRow > lastRowNumber)
             {
-                Logging.Error("No data row to parse. LastRowNum: " + lastRowNumber, nameof(DomoExcelHandler));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "No data row to parse. LastRowNum: " + lastRowNumber);
                 return;
             }
 
@@ -243,7 +243,7 @@ namespace Blanketmen.Hypnos.Editor
 
                 if (!VerificateValue(KeyType, key))
                 {
-                    Logging.Error("Verificate value failed. [" + rowCount + ", " + 0 + "]", nameof(DomoExcelHandler));
+                    Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "Verificate value failed. [" + rowCount + ", " + 0 + "]");
                     return;
                 }
 
@@ -269,7 +269,7 @@ namespace Blanketmen.Hypnos.Editor
                     }
                     else
                     {
-                        Logging.Error("Verificate value failed at [" + rowCount + ", " + i + "]", nameof(DomoExcelHandler));
+                        Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(DomoExcelHandler), "Verificate value failed at [" + rowCount + ", " + i + "]");
                         return;
                     }
                 }
@@ -370,12 +370,12 @@ namespace Blanketmen.Hypnos.Editor
                     using FileStream fs = new FileStream(bytesOutputPath + "/" + mainSheet.SheetName + ".bytes", FileMode.Create);
                     //EncryptionUtil.EncodeByAES(fs, ms);
                 }
-                Logging.Info("Generate encrypted XML successfully.");
+                Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DomoExcelHandler), "Generate encrypted XML successfully.");
             }
             else
             {
                 iXMLDoc.Save(bytesOutputPath + "/" + mainSheet.SheetName + ".xml");
-                Logging.Info("Generate XML successfully.");
+                Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DomoExcelHandler), "Generate XML successfully.");
             }
         }
 
@@ -557,7 +557,7 @@ namespace Blanketmen.Hypnos.Editor
                 using StreamWriter sw = new StreamWriter(fs);
                 provider.GenerateCodeFromCompileUnit(compileUnit, sw, options);
             }
-            Logging.Info("Generate C# code successfully.");
+            Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DomoExcelHandler), "Generate C# code successfully.");
         }
     }
 }

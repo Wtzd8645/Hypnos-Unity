@@ -61,7 +61,7 @@ namespace Blanketmen.Hypnos.LocalStorage
         public LocalStorageManager(string name, ISerializer plainSerializer = null,
             ISerializer protectedSerializer = null, ISerializer saveSerializer = null)
         {
-            string directory = StorageNames.InstanceDirectory(Application.persistentDataPath, name);
+            string directory = StorageNames.InstanceDirectory(EnvironmentManager.PersistentDataPath, name);
             Plain = new StoredDataStore(new FileRecordStore(Path.Combine(directory, "Plain")), new ContentFormat(plainSerializer));
             Protected = new StoredDataStore(CreateProtectedStore(name, directory), new ContentFormat(protectedSerializer));
             Saves = new GameSaveStore(Path.Combine(directory, "Saves"), new ContentFormat(saveSerializer));

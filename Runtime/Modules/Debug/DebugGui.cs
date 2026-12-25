@@ -79,7 +79,7 @@ namespace Blanketmen.Hypnos
             GUILayout.BeginArea(logsRect);
             if (isDragging && deltaPosition.y != 0)
             {
-                if (logsRect.Contains(new Vector2(startPosition.x, Screen.height - startPosition.y)))
+                if (logsRect.Contains(new Vector2(startPosition.x, EnvironmentManager.ScreenResolution.y - startPosition.y)))
                 {
                     scrollPosition.y += deltaPosition.y;
                 }
@@ -90,7 +90,7 @@ namespace Blanketmen.Hypnos
             {
                 if (GUILayout.Button(currentLogs[i].condition))
                 {
-                    Logging.Info(currentLogs[i].condition);
+                    Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(DebugGui), currentLogs[i].condition);
                 }
             }
 

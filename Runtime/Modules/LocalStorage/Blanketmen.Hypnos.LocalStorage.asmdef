@@ -2,6 +2,7 @@
     "name": "Blanketmen.Hypnos.LocalStorage",
     "rootNamespace": "Blanketmen.Hypnos.LocalStorage",
     "references": [
+        "Blanketmen.Hypnos.Foundation",
         "UniTask"
     ],
     "includePlatforms": [],

@@ -61,7 +61,7 @@ namespace Blanketmen.Hypnos.Editor.GameData
                     parser = new ExcelToMetaGameData(fileName, ExcelToMetaGameData.XlsxExtension);
                     break;
                 default:
-                    Logging.Warning($"[GameDataConverter] The file format can't be parse. File: {fileName}");
+                    Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(GameDataConverter), $"The file format can't be parse. File: {fileName}");
                     return;
             }
 

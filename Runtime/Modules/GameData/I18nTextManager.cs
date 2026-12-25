@@ -94,7 +94,7 @@ namespace Blanketmen.Hypnos
             }
             catch (Exception e)
             {
-                UnityEngine.Debug.LogError(e.Message);
+                Logging.ReportException(Logging.HypnosCategory, e);
             }
         }
 

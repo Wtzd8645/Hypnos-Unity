@@ -2,6 +2,7 @@
     "name": "Blanketmen.Hypnos.Tests",
     "rootNamespace": "Blanketmen.Hypnos.Tests",
     "references": [
+        "Blanketmen.Hypnos.Foundation",
         "Blanketmen.Hypnos",
         "UnityEngine.TestRunner"
     ],

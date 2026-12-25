@@ -46,7 +46,7 @@ namespace Blanketmen.Hypnos.Editor
                         workbook = new XSSFWorkbook(fs);
                         break;
                     default:
-                        Logging.Error($"The file is not xls or xlsx format. File: {fileName}", nameof(ExcelConverter));
+                        Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ExcelConverter), $"The file is not xls or xlsx format. File: {fileName}");
                         return null;
                 }
 
@@ -54,7 +54,7 @@ namespace Blanketmen.Hypnos.Editor
             }
             catch (Exception e)
             {
-                Logging.Error($"{e.Message}", nameof(ExcelConverter));
+                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ExcelConverter), $"{e.Message}");
                 return null;
             }
             finally

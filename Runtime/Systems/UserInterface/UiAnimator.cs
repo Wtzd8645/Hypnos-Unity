@@ -77,7 +77,8 @@ namespace Blanketmen.Hypnos.UI
                 }
                 default:
                 {
-                    Logging.Error($"Unexpected clip: {clip.ToString() + suffix}", nameof(UiAnimator));
+                    Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(UiAnimator), "Unexpected clip.",
+                        ("Clip", clip.ToString() + suffix));
                     return;
                 }
             }

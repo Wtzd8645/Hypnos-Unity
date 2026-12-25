@@ -15,6 +15,7 @@ namespace Blanketmen.Hypnos.Resource
 
         /// <summary>Null uses StreamingAssets. Ignored outside the Editor.</summary>
         public EditorContent EditorContent { get; }
+        public uint LogCategory { get; }
 
         /// <summary>
         /// Use a dedicated directory with one live module at a time. The caller owns
@@ -22,7 +23,7 @@ namespace Blanketmen.Hypnos.Resource
         /// </summary>
         public ResourceOptions(string storageDirectory, IContentSource contentSource = null,
             int maxConcurrentDownloads = 4, int retryCount = 3, IEnumerable<IBundleProtection> protections = null,
-            EditorContent editorContent = null)
+            EditorContent editorContent = null, uint logCategory = Logging.HypnosCategory)
         {
             if (string.IsNullOrWhiteSpace(storageDirectory))
             {
@@ -37,9 +38,12 @@ namespace Blanketmen.Hypnos.Resource
                 throw new ArgumentOutOfRangeException(nameof(retryCount), retryCount, "Cannot be negative.");
             }
 
+            Logging.ValidateCategory(logCategory);
+
             StorageDirectory = Path.GetFullPath(storageDirectory);
             ContentSource = contentSource;
             EditorContent = editorContent;
+            LogCategory = logCategory;
             MaxConcurrentDownloads = maxConcurrentDownloads;
             RetryCount = retryCount;
             Dictionary<string, IBundleProtection> providers = new Dictionary<string, IBundleProtection>(StringComparer.Ordinal);

@@ -36,10 +36,10 @@ namespace Blanketmen.Hypnos.UI
                 _transform = transform;
             }
 
-            UnityEngine.Debug.Log("Init");
+            Logging.Debug(LogLevel.Verbose, Logging.HypnosCategory, nameof(UiParticleSystem), "Init");
             if (pSystem == null)
             {
-                UnityEngine.Debug.Log("Init pSys");
+                Logging.Debug(LogLevel.Verbose, Logging.HypnosCategory, nameof(UiParticleSystem), "Init pSys");
                 pSystem = GetComponent<ParticleSystem>();
 
                 if (pSystem == null)

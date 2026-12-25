@@ -42,7 +42,7 @@ namespace Blanketmen.Hypnos.Editor
             rootElement.SetAttribute("Length", sheetInfo.totalValueRowCount.ToString());
 
             xmlDoc.Save(outputPath + "/" + sheetInfo.sheetName + XmlExtension);
-            Logging.Info("Generate XML successfully.");
+            Logging.Debug(LogLevel.Info, Logging.HypnosCategory, nameof(XmlGenerator), "Generate XML successfully.");
         }
     }
 }
