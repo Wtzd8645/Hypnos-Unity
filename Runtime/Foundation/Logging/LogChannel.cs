@@ -10,7 +10,7 @@ namespace Blanketmen.Hypnos
         Resource = 1 << 1,
         Network = 1 << 2,
         Input = 1 << 3,
-        GameState = 1 << 4,
+        Flow = 1 << 4,
         UI = 1 << 5,
         Audio = 1 << 6,
         All = -1

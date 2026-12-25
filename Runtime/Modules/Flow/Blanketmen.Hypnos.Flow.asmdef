@@ -1,0 +1,16 @@
+{
+    "name": "Blanketmen.Hypnos.Flow",
+    "rootNamespace": "Blanketmen.Hypnos.Flow",
+    "references": [
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
