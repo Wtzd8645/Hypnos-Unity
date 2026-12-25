@@ -2,6 +2,7 @@
     "name": "Blanketmen.Hypnos.Tests.LocalStorage",
     "rootNamespace": "Blanketmen.Hypnos.Tests.LocalStorage",
     "references": [
+        "Blanketmen.Hypnos.Foundation",
         "Blanketmen.Hypnos.LocalStorage",
         "UniTask",
         "UnityEngine.TestRunner",

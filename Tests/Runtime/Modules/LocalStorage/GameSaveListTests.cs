@@ -14,6 +14,33 @@ namespace Blanketmen.Hypnos.Tests.LocalStorage
     [Category("Behavior")]
     public sealed class GameSaveListTests : StorageTestBase
     {
+        private sealed class FixedTimeSource : IDeviceTimeSource
+        {
+            public DateTime UtcNow { get; } = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        }
+
+        private readonly FixedTimeSource source = new FixedTimeSource();
+
+        [TearDown]
+        public void DetachTimeSource()
+        {
+            DeviceTime.DetachSource(source);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesWithAndWithoutSummariesListTheDeviceTimeAtWriteRequest() => UniTask.ToCoroutine(async () =>
+        {
+            IGameSaveStore saves = new LocalStorageManager(InstanceName).Saves;
+            DeviceTime.AttachSource(source);
+            await saves.WriteAsync("plain", 1);
+            await saves.WriteAsync("complete", 2, "chapter");
+            DeviceTime.DetachSource(source);
+
+            IReadOnlyList<GameSaveEntry<string>> entries = await saves.ListAsync<string>();
+            Assert.That(entries.Select(entry => entry.WrittenAtUtc),
+                Is.EquivalentTo(new[] { source.UtcNow, source.UtcNow }));
+        });
+
         [UnityTest]
         public IEnumerator EmptyStoreAndUnrecognizedFilesProduceAnEmptyList() => UniTask.ToCoroutine(async () =>
         {

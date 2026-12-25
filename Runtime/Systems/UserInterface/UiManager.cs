@@ -111,7 +111,7 @@ namespace Blanketmen.Hypnos.UI
                     closedUis.Remove(ui);
                     continue;
                 }
-                ui.elapsedTimeAfterClosed += GameTimeManager.UnscaledDeltaTime;
+                ui.elapsedTimeAfterClosed += Time.unscaledDeltaTime;
                 if (ui.elapsedTimeAfterClosed >= closedUiSurvivalTime)
                 {
                     (expired ??= new List<KeyValuePair<Type, UiBase>>()).Add(entry);

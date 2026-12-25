@@ -49,14 +49,14 @@ namespace Blanketmen.Hypnos.LocalStorage
         public async UniTask<StoredDataWriteStatus> WriteAsync<T>(string name, T value)
         {
             string path = Path.Combine(directory, StorageNames.EncodeName(name));
-            DateTime writtenAtUtc = DateTime.UtcNow;
+            DateTime writtenAtUtc = DeviceTime.UtcNow;
             return await WriteRecord(path, writtenAtUtc, Capture(value), null);
         }
 
         public async UniTask<StoredDataWriteStatus> WriteAsync<T, TSummary>(string name, T value, TSummary summary)
         {
             string path = Path.Combine(directory, StorageNames.EncodeName(name));
-            DateTime writtenAtUtc = DateTime.UtcNow;
+            DateTime writtenAtUtc = DeviceTime.UtcNow;
             if (summary == null)
                 throw new ArgumentNullException(nameof(summary));
 
