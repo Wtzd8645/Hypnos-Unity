@@ -3,6 +3,7 @@
     "rootNamespace": "Blanketmen.Hypnos.Editor",
     "references": [
         "Blanketmen.Hypnos",
+        "Blanketmen.Hypnos.Audio",
         "Unity.TextMeshPro",
         "Unity.TextMeshPro.Editor",
         "Unity.ScriptableBuildPipeline",

@@ -3,6 +3,7 @@
     "rootNamespace": "Blanketmen.Hypnos.Tests.Editor",
     "references": [
         "Blanketmen.Hypnos",
+        "Blanketmen.Hypnos.Audio",
         "Blanketmen.Hypnos.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
