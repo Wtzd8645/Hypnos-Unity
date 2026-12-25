@@ -1,0 +1,24 @@
+{
+    "name": "Blanketmen.Hypnos.Tests.LocalStorage",
+    "rootNamespace": "Blanketmen.Hypnos.Tests.LocalStorage",
+    "references": [
+        "Blanketmen.Hypnos.LocalStorage",
+        "UniTask",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Blanketmen.Hypnos.Core.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -24,9 +24,9 @@ namespace Blanketmen.Hypnos.Serialization
                 string json = System.Text.Encoding.UTF8.GetString(data);
                 return UnityEngine.JsonUtility.FromJson<T>(json);
             }
-            catch (Exception)
+            catch (ArgumentException error) when (data != null)
             {
-                throw;
+                throw new System.IO.InvalidDataException("Cannot deserialize JSON data.", error);
             }
         }
     }

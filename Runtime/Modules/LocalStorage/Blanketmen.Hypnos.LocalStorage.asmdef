@@ -1,0 +1,18 @@
+{
+    "name": "Blanketmen.Hypnos.LocalStorage",
+    "rootNamespace": "Blanketmen.Hypnos.LocalStorage",
+    "references": [
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Blanketmen.Hypnos.Core.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

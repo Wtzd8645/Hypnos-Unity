@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Xml;
 using System.Xml.Serialization;
 
 namespace Blanketmen.Hypnos.Serialization
@@ -47,9 +48,9 @@ namespace Blanketmen.Hypnos.Serialization
             {
                 return (T)serializer.Deserialize(sr);
             }
-            catch (Exception)
+            catch (Exception error) when (error is InvalidOperationException or XmlException or FormatException or OverflowException)
             {
-                throw;
+                throw new InvalidDataException("Cannot deserialize XML data.", error);
             }
             finally
             {
