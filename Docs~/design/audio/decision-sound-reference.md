@@ -1,8 +1,8 @@
 # 聲音只以引用指定，由使用端載入與持有
 
-Hypnos Audio（C#）只接受以引用指定的[聲音定義](../../glossary/audio.md#audio-cue)，不接受資源識別值。使用端負責載入聲音定義，並持有到[播放](../../glossary/audio.md#playback)結束。這項決定依據[設計準則](criteria.md)中的跨專案使用（G1）與結束可知（G7）需求。
+Hypnos Audio（C#）只接受以引用指定的[聲音定義](../../glossary/audio.md#audio-cue)，不接受資源識別值。使用端負責載入聲音定義，並持有到[播放](../../glossary/audio.md#playback)結束。這項決定依據[設計準則](criteria.md)中的跨專案使用（G1）需求。
 
-若以識別值播放，模組就必須負責載入，並在播放期間持有內容。改以引用指定，Audio 便不必依賴同層的 Resource 模組。製作者在 Inspector 設定的引用，也不會因為打錯字或搬移檔案而失效。使用端可從播放結束的通知得知何時能釋放內容。
+若以識別值播放，模組就必須負責載入，並在播放期間持有內容。改以引用指定，Audio 便不必依賴同層的 Resource 模組，不使用 Resource 的專案也能採用。製作者在 Inspector 設定的引用，也不會因為打錯字或搬移檔案而失效。使用端可從播放結束的通知得知何時能釋放內容。
 
 ## Rejected Alternatives
 

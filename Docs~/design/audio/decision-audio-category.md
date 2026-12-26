@@ -6,8 +6,7 @@ Hypnos Audio（C#）的[聲音定義](../../glossary/audio.md#audio-cue)只記�
 
 ## Rejected Alternatives
 
-- **聲音定義直接引用 AudioMixerGroup**：調整音量可能作用在另一份 AudioMixer 上，無法滿足 G5。
-- **由模組內建固定的分類**：各遊戲需要的分類不同，無法滿足 G1。
+- **聲音定義直接引用 AudioMixerGroup**：從資源包載入的 AudioMixerGroup 可能與模組設定中的不是同一個實例，模組無法據此認出分類，無法滿足 G5。
 
 ## Consequences
 
