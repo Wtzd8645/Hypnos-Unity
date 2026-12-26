@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -440,6 +441,55 @@ namespace Blanketmen.Hypnos.Tests.Network
             Assert.That(terminals[0].Reason, Is.EqualTo(DisconnectReason.LocalClosed));
             Assert.That(terminals[0].Result, Is.EqualTo(shouldBlockSend ? DisconnectResult.SendTimeout : DisconnectResult.RemoteCloseTimeout));
             Assert.That(client.State, Is.EqualTo(ClientState.Disconnected));
+        }
+
+        [TestCase(true, DisconnectResult.RemoteCloseTimeout)]
+        [TestCase(false, DisconnectResult.SendTimeout)]
+        public void DrainingAndWaitingForThePeerShareTheOriginalDeadline(bool shouldFinishDrain, DisconnectResult expected)
+        {
+            const int LargeSend = 12 * 1024 * 1024;
+            const int ReadSize = 1024 * 1024;
+            const int TimeoutMilliseconds = 2000;
+            const int BlockedMilliseconds = 1000;
+            using NetworkManager manager = new NetworkManager();
+            TcpStreamClient client = new TcpStreamClient(new TcpOptions
+            {
+                MaxPendingSendBytes = LargeSend,
+                DisconnectTimeout = TimeSpan.FromMilliseconds(TimeoutMilliseconds)
+            });
+            Assert.That(manager.Add(client) && manager.Initialize(), Is.True);
+            using Socket listener = BindLoopback();
+            listener.ReceiveBufferSize = 1024;
+            listener.Listen(1);
+            List<DisconnectInfo> terminals = new List<DisconnectInfo>();
+            client.Disconnected += info => terminals.Add(info);
+            Assert.That(client.Connect("127.0.0.1", ((IPEndPoint)listener.LocalEndPoint).Port), Is.True);
+            using Socket peer = Accept(listener);
+            peer.ReceiveTimeout = 5000;
+            Assert.That(SpinWait.SpinUntil(() => client.State == ClientState.Connected, 5000), Is.True);
+            Assert.That(client.Send(new byte[LargeSend]), Is.EqualTo(SendResult.Success));
+
+            Stopwatch elapsed = Stopwatch.StartNew();
+            Assert.That(client.Disconnect(), Is.True);
+            Thread.Sleep(BlockedMilliseconds);
+            peer.ReceiveBufferSize = ReadSize;
+            byte[] bytes = new byte[ReadSize];
+            int remaining = shouldFinishDrain ? int.MaxValue : LargeSend / 2;
+            int count;
+            while (remaining > 0 && (count = peer.Receive(bytes)) > 0)
+            {
+                remaining -= count;
+            }
+            manager.Update();
+            Assert.That(terminals, Is.Empty, "The peer must finish reading before the deadline.");
+
+            // A deadline restarted by this progress would end at least BlockedMilliseconds later.
+            DeliverUntil(manager, () => terminals.Count > 0);
+            Assert.That(elapsed.ElapsedMilliseconds,
+                Is.InRange(TimeoutMilliseconds, TimeoutMilliseconds + BlockedMilliseconds - 1));
+            Assert.That(terminals.Count, Is.EqualTo(1));
+            Assert.That(terminals[0].Reason, Is.EqualTo(DisconnectReason.LocalClosed));
+            Assert.That(terminals[0].Result, Is.EqualTo(expected));
         }
 
         [TestCase(false)]
