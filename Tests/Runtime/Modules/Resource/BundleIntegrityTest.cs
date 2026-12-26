@@ -95,14 +95,14 @@ namespace Blanketmen.Hypnos.Tests.Resource
         });
 
         [UnityTest, Timeout(30000)]
-        public IEnumerator DamagedInstallerBundlesCanBeReplacedByDownloads() => Run(() => CheckDamageAsync(First, true));
+        public IEnumerator DamagedBuiltInBundlesCanBeReplacedByDownloads() => Run(() => CheckDamageAsync(First, true));
 
         [UnityTest, Timeout(30000)]
         public IEnumerator DamagedDownloadsAreRejectedAndReplaced() => Run(() => CheckDamageAsync(First, false));
 
-        private async UniTask CheckDamageAsync(string assetId, bool isPackaged)
+        private async UniTask CheckDamageAsync(string assetId, bool isBuiltIn)
         {
-            if (!isPackaged)
+            if (!isBuiltIn)
             {
                 File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileListName), Array.Empty<byte>());
             }
@@ -111,7 +111,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             DownloadScope scope = new DownloadScope(new[] { assetId });
             string hash = storage.BuiltInManifest.Entries[assetId].FileHash;
             ContentFile file = storage.BuiltInManifest.Files[hash];
-            if (!isPackaged)
+            if (!isBuiltIn)
             {
                 Assert.IsTrue((await module.DownloadAsync(version, scope)).IsSuccess);
             }
@@ -121,7 +121,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             AssetBundle[] baseline = GetOpenBundles();
             foreach (string damage in new[] { "truncate", "header", "data" })
             {
-                if (isPackaged && damage != "truncate")
+                if (isBuiltIn && damage != "truncate")
                 {
                     await module.EndAsync();
                     string original = Path.Combine(Output, "release", hash);

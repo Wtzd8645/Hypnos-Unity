@@ -47,6 +47,7 @@ namespace Blanketmen.Hypnos.Resource
 
     public sealed class ActivationResult : ResourceResult
     {
+        /// <summary>Changed content that blocks activation, including loads and unloads still in progress.</summary>
         public IReadOnlyList<string> HeldAssetIds { get; }
 
         /// <summary>May be set on success. The new version remains active.</summary>

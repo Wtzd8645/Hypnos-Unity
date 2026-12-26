@@ -1,8 +1,8 @@
 # 內容版本固定，只在安全點切換
 
-Hypnos Resource（C#）一律從目前[啟用](../../glossary/resource.md#activate)的[內容版本](../../glossary/resource.md#content-version)載入[內容](../../glossary/resource.md#content)，並只在安全點整體切換到新版本。安全點是指新版本中有變更的內容都已不再被持有的時候，沒有變更的內容可以繼續持有。這項決定依據[設計準則](criteria.md)中的遠端更新（G3）、獨立更新（G4）與版本一致（G6）需求。
+Hypnos Resource（C#）一律從目前[啟用](../../glossary/resource.md#activate)的[內容版本](../../glossary/resource.md#content-version)載入[內容](../../glossary/resource.md#content)，並只在安全點整體切換到新版本。安全點是指新版本中有變更的內容都沒有被持有，也沒有正在載入的時候，沒有變更的內容可以繼續持有。這項決定依據[設計準則](criteria.md)中的遠端更新（G3）、獨立更新（G4）、版本一致（G6）與使用期間有效（G8）需求。
 
-[資源包](../../glossary/resource.md#asset-bundle)可以個別下載，遊戲進行中也可能正在下載新版本。若下載完成就直接生效，使用中的內容與新載入的內容可能來自不同版本。將下載與啟用分開後，原本的版本在切換前可照常使用，更新失敗或中斷也不受影響。
+[資源包](../../glossary/resource.md#asset-bundle)與[原始檔案](../../glossary/resource.md#raw-file)可以個別下載，遊戲進行中也可能正在下載新版本。若下載完成就直接生效，使用中的內容與新載入的內容可能來自不同版本。將下載與啟用分開後，原本的版本在切換前可照常使用，更新失敗或中斷也不受影響。持有中的內容不能卸載，因此有變更的內容必須先由使用端釋放，才能切換。
 
 ## Rejected Alternatives
 
@@ -14,4 +14,4 @@ Hypnos Resource（C#）一律從目前[啟用](../../glossary/resource.md#activa
 
 - 伺服器須保留舊版本的檔案。
 - 緊急修正要等到安全點才會生效。
-- 有變更但尚未下載的資源包，在新版本啟用後須先下載才能載入，不能退回使用舊版本。
+- 有變更但尚未下載的內容，在新版本啟用後須先下載才能載入，不能退回使用舊版本。

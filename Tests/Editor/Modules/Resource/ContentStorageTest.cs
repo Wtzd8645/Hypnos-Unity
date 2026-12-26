@@ -59,7 +59,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         }
 
         [UnityTest, Timeout(15000)]
-        public IEnumerator DownloadedFileOverridesPackagedContentAndReplacesDamagedFiles() => UniTask.ToCoroutine(async () =>
+        public IEnumerator DownloadedFileOverridesBuiltInContentAndReplacesDamagedFiles() => UniTask.ToCoroutine(async () =>
         {
             byte[] data = { 6, 8, 9 };
             string hash = ContentHash.Compute(data);

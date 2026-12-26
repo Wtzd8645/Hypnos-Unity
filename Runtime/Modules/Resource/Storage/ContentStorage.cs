@@ -30,7 +30,7 @@ namespace Blanketmen.Hypnos.Resource
 
         private readonly Dictionary<string, UniTaskCompletionSource<ResourceResult<string>>> copies =
             new Dictionary<string, UniTaskCompletionSource<ResourceResult<string>>>(StringComparer.Ordinal);
-        private readonly HashSet<string> packaged = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> builtInFiles = new HashSet<string>(StringComparer.Ordinal);
         private readonly string root;
         private readonly IInstallerContent installer;
         private readonly IStorageFiles files;
@@ -55,7 +55,7 @@ namespace Blanketmen.Hypnos.Resource
             {
                 return path;
             }
-            return packaged.Contains(hash) && !File.Exists(DamageMarker(hash)) ? installer.GetLocation(hash) : null;
+            return builtInFiles.Contains(hash) && !File.Exists(DamageMarker(hash)) ? installer.GetLocation(hash) : null;
         }
 
         public bool HasPartial(string hash) => File.Exists(Partial(hash));
@@ -130,9 +130,9 @@ namespace Blanketmen.Hypnos.Resource
             {
                 if (!result.Value.Files.ContainsKey(hash))
                 {
-                    throw new InvalidDataException($"Unknown packaged file '{hash}' in '{result.Value.VersionId}'.");
+                    throw new InvalidDataException($"Unknown built-in file '{hash}' in '{result.Value.VersionId}'.");
                 }
-                packaged.Add(hash);
+                builtInFiles.Add(hash);
             }
             string damaged = Path.Combine(root, "damaged");
             if (Directory.Exists(damaged))
@@ -140,7 +140,7 @@ namespace Blanketmen.Hypnos.Resource
                 foreach (string marker in Directory.GetFiles(damaged))
                 {
                     string hash = Path.GetFileName(marker);
-                    if (packaged.Contains(hash) && await VerifyLocationAsync(result.Value.Files[hash], installer.GetLocation(hash)))
+                    if (builtInFiles.Contains(hash) && await VerifyLocationAsync(result.Value.Files[hash], installer.GetLocation(hash)))
                     {
                         File.Delete(marker);
                     }
@@ -377,7 +377,7 @@ namespace Blanketmen.Hypnos.Resource
         public void MarkDamaged(string hash)
         {
             string path = Completed(hash);
-            if (packaged.Contains(hash))
+            if (builtInFiles.Contains(hash))
             {
                 string marker = DamageMarker(hash);
                 Directory.CreateDirectory(Path.GetDirectoryName(marker));

@@ -126,8 +126,8 @@ namespace Blanketmen.Hypnos.Resource
 
         /// <summary>Cancellation is effective only until the activation record write starts.</summary>
         /// <remarks>
-        /// A canceled scene load can return before Unity finishes loading and removing the scene,
-        /// so activation counts the content as held until cleanup completes.
+        /// Activation also counts content as held while it loads or unloads. A canceled load can return
+        /// before Unity finishes, so its content stays held until cleanup completes.
         /// </remarks>
         public UniTask<ActivationResult> ActivateAsync(string versionId, CancellationToken cancellationToken = default)
         {

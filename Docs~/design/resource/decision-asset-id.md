@@ -1,6 +1,6 @@
 # 資源識別值由群組名稱與相對路徑組成
 
-Hypnos Resource（C#）的[資源識別值](../../glossary/resource.md#asset-id)由[資源群組](../../glossary/resource.md#asset-group)名稱與內容在群組資料夾內的相對路徑組成。Unity 資源、場景與[原始檔案](../../glossary/resource.md#raw-file)都採用這項規則。這項決定依據[設計準則](criteria.md)中的內容種類（G2）與打包設定可維護（G11）需求。
+Hypnos Resource（C#）的[資源識別值](../../glossary/resource.md#asset-id)由[資源群組](../../glossary/resource.md#asset-group)名稱與內容在群組資料夾內的相對路徑組成。Unity 資源、場景與[原始檔案](../../glossary/resource.md#raw-file)都採用這項規則。這項決定依據[設計準則](criteria.md)中的打包設定可維護（G11）需求。
 
 使用端透過識別值指定要載入的內容，而內容會持續增加，資料夾也可能搬移。由群組與路徑決定識別值，新增檔案時就無須另外登記，不同資料夾也能有同名檔案。搬移整個群組資料夾時，相對路徑不變，識別值也不變。
 
