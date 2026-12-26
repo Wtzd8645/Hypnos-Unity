@@ -81,7 +81,7 @@ namespace Blanketmen.Hypnos.LogManagement
                         return;
                     }
                     isDiagnosticMode = value;
-                    entry = SaveEvent(value ? "Diagnostics enabled" : "Diagnostics disabled");
+                    entry = SaveEvent(value ? "Diagnostic mode enabled" : "Diagnostic mode disabled");
                 }
                 PrintEvent(entry);
             }

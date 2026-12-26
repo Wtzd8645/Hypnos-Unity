@@ -15,4 +15,4 @@ Hypnos 的模組之間不能互相依賴，因此 Logging 若完整放在 Module
 
 - 入口是全域狀態，同一時間只能接上一個接收者。暫時替換接收者的程式必須在結束時還原。
 - 沒有接上 Module 時，日誌不會保存，也不套用篩選設定。
-- 入口會輸出到 Unity Console，因此不得依賴 Unity 的 Network 模組無法使用它。
+- 入口會輸出到 Unity Console，因此不得依賴 Unity 的 Network 與 Chrono 模組無法使用它。
