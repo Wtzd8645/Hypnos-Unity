@@ -28,83 +28,18 @@ namespace Blanketmen.Hypnos
 
     public sealed unsafe class I18nTextManager
     {
-        #region Singleton
-        public static I18nTextManager Instance { get; } = new I18nTextManager();
-
-        private I18nTextManager() { }
-
-        ~I18nTextManager()
-        {
-            Dispose();
-        }
-        #endregion
-
         private const string FileExt = ".dat";
         private const string I18nFilePrefix = "I18nText_";
         private const int TextCountSize = 4;
         private const int KeySize = 4;
         private const int InfoTableEntrySize = 8;
 
-        private static readonly System.Text.Encoding StringEncoder = System.Text.Encoding.UTF8; // For efficiency.
+        private static readonly System.Text.Encoding StringEncoder = System.Text.Encoding.UTF8;
 
-        private string i18nTextDirPath;
+        public static I18nTextManager Instance { get; } = new I18nTextManager();
 
-        private MemoryMappedFile i18nTextMmapFile;
-        private MemoryMappedViewAccessor i18nTextMmapAccessor;
-        private byte* i18nMmapPtr;
-
-        public string CurrentLanguage { get; private set; }
-
-        public void Dispose()
+        private static string ReadText(byte* i18nMmapPtr, uint id)
         {
-            if (i18nTextMmapFile != null)
-            {
-                i18nTextMmapAccessor.SafeMemoryMappedViewHandle.ReleasePointer();
-                i18nTextMmapFile.Dispose();
-                i18nTextMmapFile = null;
-            }
-            GC.SuppressFinalize(this);
-        }
-
-        public void SetI18nTextDirectoryPath(string i18nTextDirPath)
-        {
-            this.i18nTextDirPath = i18nTextDirPath;
-        }
-
-        public void SwitchLanguage(string langName)
-        {
-            if (CurrentLanguage == langName)
-            {
-                return;
-            }
-
-            try
-            {
-                if (i18nTextMmapFile != null)
-                {
-                    i18nTextMmapAccessor.SafeMemoryMappedViewHandle.ReleasePointer();
-                    i18nTextMmapFile.Dispose();
-                }
-
-                string filePath = Path.Combine(i18nTextDirPath, $"{I18nFilePrefix}{langName}{FileExt}");
-                i18nTextMmapFile = MemoryMappedFile.CreateFromFile(filePath);
-                i18nTextMmapAccessor = i18nTextMmapFile.CreateViewAccessor();
-                i18nTextMmapAccessor.SafeMemoryMappedViewHandle.AcquirePointer(ref i18nMmapPtr);
-                CurrentLanguage = langName;
-            }
-            catch (Exception e)
-            {
-                Logging.ReportException(Logging.HypnosCategory, e);
-            }
-        }
-
-        public string GetText(uint id)
-        {
-            if (i18nMmapPtr == null)
-            {
-                return id.ToString();
-            }
-
             int min = 0;
             int max = *(int*)i18nMmapPtr - 1;
             while (min <= max)
@@ -128,6 +63,94 @@ namespace Blanketmen.Hypnos
                 }
             }
             return id.ToString();
+        }
+
+        /// <summary>
+        /// Raised synchronously once the new language is available to GetText.
+        /// Subscriber exceptions are logged without interrupting other updates.
+        /// </summary>
+        public event Action LanguageChanged;
+
+        private string i18nTextDirPath;
+        private MemoryMappedViewAccessor textView;
+
+        public string CurrentLanguage { get; private set; }
+
+        private I18nTextManager() { }
+
+        public void Dispose()
+        {
+            MemoryMappedViewAccessor previous = textView;
+            textView = null;
+            CurrentLanguage = null;
+            previous?.Dispose();
+        }
+
+        public void SetI18nTextDirectoryPath(string i18nTextDirPath)
+        {
+            this.i18nTextDirPath = i18nTextDirPath;
+        }
+
+        public void SwitchLanguage(string langName)
+        {
+            if (CurrentLanguage == langName)
+            {
+                return;
+            }
+
+            MemoryMappedViewAccessor next;
+            try
+            {
+                string filePath = Path.Combine(i18nTextDirPath, $"{I18nFilePrefix}{langName}{FileExt}");
+                // The view keeps the mapping alive independently of the file handle.
+                using MemoryMappedFile file = MemoryMappedFile.CreateFromFile(filePath, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
+                next = file.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+            }
+            catch (Exception e)
+            {
+                Logging.ReportException(Logging.HypnosCategory, e);
+                return;
+            }
+
+            MemoryMappedViewAccessor previous = textView;
+            textView = next;
+            CurrentLanguage = langName;
+            previous?.Dispose();
+            if (LanguageChanged == null)
+            {
+                return;
+            }
+
+            foreach (Action callback in LanguageChanged.GetInvocationList())
+            {
+                try
+                {
+                    callback();
+                }
+                catch (Exception error)
+                {
+                    Logging.ReportException(Logging.HypnosCategory, error);
+                }
+            }
+        }
+
+        public string GetText(uint id)
+        {
+            if (textView == null)
+            {
+                return id.ToString();
+            }
+
+            byte* pointer = null;
+            textView.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
+            try
+            {
+                return ReadText(pointer, id);
+            }
+            finally
+            {
+                textView.SafeMemoryMappedViewHandle.ReleasePointer();
+            }
         }
     }
 }

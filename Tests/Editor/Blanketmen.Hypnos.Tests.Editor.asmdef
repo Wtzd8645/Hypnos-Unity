@@ -4,6 +4,7 @@
     "references": [
         "Blanketmen.Hypnos",
         "Blanketmen.Hypnos.Audio",
+        "Blanketmen.Hypnos.Gui",
         "Blanketmen.Hypnos.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

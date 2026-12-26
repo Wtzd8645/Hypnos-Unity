@@ -1,0 +1,14 @@
+{
+    "name": "Blanketmen.Hypnos.Samples.GuiEffects",
+    "rootNamespace": "Blanketmen.Hypnos.Samples.GuiEffects",
+    "references": [
+        "Blanketmen.Hypnos.Gui.Effects",
+        "Blanketmen.Hypnos.Gui",
+        "Blanketmen.Hypnos",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "defineConstraints": [
+        "UNITY_6000_3_OR_NEWER"
+    ]
+}

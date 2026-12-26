@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3aeb96413317cd45bb92cca41f05a25, type: 3}
+  m_Name: Gallery
+  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.GuiConfig
+  <ReferenceResolution>k__BackingField: {x: 1440, y: 900}
+  <ScaleMode>k__BackingField: 1
+  <ScreenMatchMode>k__BackingField: 0
+  <MatchWidthOrHeight>k__BackingField: 0.5
+  <RetentionSeconds>k__BackingField: 30
+  <DirectReferences>k__BackingField:
+  - id: Status
+    prefab: {fileID: 8839149088954152850, guid: 0c9d4123a0c28e54cb7e5a55f8e65f2b, type: 3}
+  - id: Demos
+    prefab: {fileID: 8273822599050016578, guid: 7514b3544e5af844f8d0e9ca2efba85e, type: 3}
+  - id: Scale
+    prefab: {fileID: 4776268619526710821, guid: 8cfd7af05a05476409c1643f74313a5d, type: 3}
+  - id: Interaction
+    prefab: {fileID: 653179655632310313, guid: 36c92201efa49bf4bae62c187ee12e8f, type: 3}
+  - id: Alternate
+    prefab: {fileID: 5388449577040234501, guid: 9f32705ec80d43840a6237d4e78e2dce, type: 3}
+  - id: TrailTooltip
+    prefab: {fileID: 5665841610292357977, guid: ecd2118bc264d1847b7fdbd211513816, type: 3}
+  - id: Overlays
+    prefab: {fileID: 5839095328204994388, guid: 285bce330e20be74fa4306fe8758d279, type: 3}
+  - id: TrailWindow
+    prefab: {fileID: 5069151845520346680, guid: 120a2f718a955f84990d6b27c08c27c8, type: 3}
+  - id: TrailPopup
+    prefab: {fileID: 9117642688014527711, guid: 9de3f353a608270448aa4a4453324009, type: 3}
+  - id: Routes
+    prefab: {fileID: 1765759830805317670, guid: 611fd5848c5398a47811be9ffb56ed64, type: 3}
+  - id: Notices
+    prefab: {fileID: 5727298191595786488, guid: 5d4c84b1b1d9afc4aaf6f4789df9a6a1, type: 3}
+  - id: TrailCallout
+    prefab: {fileID: 2963540034047893792, guid: 00ac33bbf30216e45b8fcfdc95b1e069, type: 3}
+  - id: Download
+    prefab: {fileID: 5896517880360346684, guid: c126ec3407e30cc4792dc8af0d30c807, type: 3}
+  - id: TrailSnackbar
+    prefab: {fileID: 5087414310124348028, guid: 4f43346250f4777439f0f1add00e580f, type: 3}
+  - id: Chat
+    prefab: {fileID: 9204424845018210122, guid: 831fd159dc3bb5e4299fc927c29cda85, type: 3}
+  - id: Pack
+    prefab: {fileID: 9217528204523737249, guid: b23717c5311582b4ebc9e11940c8d6e9, type: 3}
+  - id: Guide
+    prefab: {fileID: 4556471350588431990, guid: 0e9418900e608de47827e423bdfe4606, type: 3}
+  - id: Settings
+    prefab: {fileID: 4553067175975962866, guid: 40f6099c57b03fe4dae0e36fc5f98ccc, type: 3}
+  <MessageBoxContentId>k__BackingField: 
+  <TooltipDelay>k__BackingField: 0.5
+  <ToastLimit>k__BackingField: 3
+  <SnackbarLimit>k__BackingField: 1
+  <ToastDuration>k__BackingField: 2
+  <SnackbarDuration>k__BackingField: 4
+  <IsBackEnabled>k__BackingField: 1
+  <IsNavigationEnabled>k__BackingField: 1
+  <BackAction>k__BackingField: {fileID: 0}

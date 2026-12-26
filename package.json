@@ -22,5 +22,17 @@
       "com.unity.test-framework": "1.3.1",
       "com.unity.textmeshpro": "3.0.6",
       "com.unity.ugui": "1.0.0"
-    }
-  }
+    },
+    "samples": [
+        {
+            "displayName": "GUI Gallery",
+            "description": "Explore screens, HUD, controls, dialogs, Message Box, windows, menus, tooltips, notifications, callouts, virtual lists and grids, paging, tabs and transitions with direct prefab references.",
+            "path": "Samples~/Gui"
+        },
+        {
+            "displayName": "GUI Effects",
+            "description": "Requires Unity 6000.3+ and URP. Import the TMP Essential Resources from the installed version of TextMesh Pro, then open GuiEffects and press Play.",
+            "path": "Samples~/GuiEffects"
+        }
+    ]
+}

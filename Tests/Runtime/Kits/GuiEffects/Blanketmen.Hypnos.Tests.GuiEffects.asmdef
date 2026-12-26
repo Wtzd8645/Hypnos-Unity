@@ -1,0 +1,20 @@
+{
+    "name": "Blanketmen.Hypnos.Tests.GuiEffects",
+    "rootNamespace": "Blanketmen.Hypnos.Tests.GuiEffects",
+    "references": [
+        "Blanketmen.Hypnos.Gui.Effects",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "defineConstraints": [
+        "UNITY_6000_3_OR_NEWER",
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

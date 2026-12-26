@@ -2,7 +2,6 @@
     "name": "Blanketmen.Hypnos.Tests.Resource",
     "rootNamespace": "Blanketmen.Hypnos.Tests.Resource",
     "references": [
-        "Blanketmen.Hypnos",
         "Blanketmen.Hypnos.Resource",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",

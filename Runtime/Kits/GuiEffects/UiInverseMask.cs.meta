@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 15be851c620663746b757c6a9952eb60
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - graphicShader: {fileID: 4800000, guid: 923991505197ea349900f3e7fa5d0fae, type: 3}
+  - textShader: {fileID: 4800000, guid: 7e934b55566f3204cb39c54f45ebfb97, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData:
+  assetBundleName:
+  assetBundleVariant:

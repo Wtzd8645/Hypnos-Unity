@@ -3,10 +3,7 @@
     "rootNamespace": "Blanketmen.Hypnos",
     "references": [
         "Blanketmen.Hypnos.Foundation",
-        "Blanketmen.Hypnos.Resource",
-        "UniTask",
-        "Unity.InputSystem",
-        "Unity.TextMeshPro"
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,0 +1,13 @@
+{
+    "name": "Blanketmen.Hypnos.Gui.Effects.Editor",
+    "rootNamespace": "Blanketmen.Hypnos.Gui.Effects.Editor",
+    "references": [
+        "Blanketmen.Hypnos.Gui.Effects"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "defineConstraints": [
+        "UNITY_6000_3_OR_NEWER"
+    ]
+}

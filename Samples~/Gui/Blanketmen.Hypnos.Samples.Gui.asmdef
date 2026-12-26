@@ -1,0 +1,11 @@
+{
+    "name": "Blanketmen.Hypnos.Samples.Gui",
+    "rootNamespace": "Blanketmen.Hypnos.Samples.Gui",
+    "references": [
+        "Blanketmen.Hypnos.Gui",
+        "UniTask",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ]
+}

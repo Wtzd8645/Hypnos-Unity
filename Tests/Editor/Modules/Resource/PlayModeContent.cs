@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using Blanketmen.Hypnos.Editor.Build;
-using Blanketmen.Hypnos.Tests.Resource;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -62,7 +61,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
 
         private void CreateAssets()
         {
-            foreach (string name in new[] { "First", "Second", "Protected", "Levels", "Data", "UI" })
+            foreach (string name in new[] { "First", "Second", "Protected", "Levels", "Data" })
             {
                 AssetGroupSettings group = Group(name, name == "Data" ? BundlingMode.RawFile : BundlingMode.Together);
                 group.IsBuiltIn = true;
@@ -82,15 +81,6 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Prefab("First", material);
             Prefab("Second", material);
             Prefab("Protected", material);
-            GameObject ui = new GameObject("Panel", typeof(RectTransform), typeof(TestPanel));
-            try
-            {
-                Assert.IsNotNull(PrefabUtility.SaveAsPrefabAsset(ui, root + "/UI/Panel.prefab"));
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(ui);
-            }
             Write("Data/file.bin", new string('x', 180003));
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);

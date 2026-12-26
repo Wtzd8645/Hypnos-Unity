@@ -1,0 +1,21 @@
+{
+    "name": "Blanketmen.Hypnos.Gui",
+    "rootNamespace": "Blanketmen.Hypnos.Gui",
+    "references": [
+        "Blanketmen.Hypnos.Foundation",
+        "Blanketmen.Hypnos",
+        "UniTask",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,36 @@
+using Blanketmen.Hypnos.Gui;
+using UnityEditor;
+using UnityEditor.UI;
+using UnityEngine;
+
+namespace Blanketmen.Hypnos.Editor.Gui
+{
+    [CanEditMultipleObjects]
+    [CustomEditor(typeof(UiButton))]
+    public class UiButtonInspector : ButtonEditor
+    {
+        [MenuItem("GameObject/Blanketmen/UI/Button", false, 1)]
+        public static void CreateGameObject()
+        {
+            Transform parent = Selection.activeTransform;
+            int index = 1;
+            while (parent != null && parent.Find($"Button_{index}") != null)
+            {
+                ++index;
+            }
+
+            GameObject button = new GameObject($"Button_{index}", typeof(RectTransform));
+            GameObjectUtility.SetParentAndAlign(button, Selection.activeGameObject);
+            GameObject background = new GameObject("Background", typeof(RectTransform));
+            GameObjectUtility.SetParentAndAlign(background, button);
+            RectTransform rect = (RectTransform)background.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.sizeDelta = Vector2.zero;
+            button.AddComponent<UiButton>().targetGraphic = background.AddComponent<UnityEngine.UI.Image>();
+
+            Undo.RegisterCreatedObjectUndo(button, "Create UiButton");
+            Selection.activeObject = button;
+        }
+    }
+}
