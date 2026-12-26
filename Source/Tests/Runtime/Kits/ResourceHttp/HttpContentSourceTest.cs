@@ -10,7 +10,7 @@ using Blanketmen.Hypnos.Resource;
 using Blanketmen.Hypnos.Resource.Http;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
-#if UNITY_EDITOR && UNITY_2022_1_OR_NEWER
+#if UNITY_EDITOR
 using UnityEditor;
 #endif
 using UnityEngine.TestTools;
@@ -63,7 +63,7 @@ namespace Blanketmen.Hypnos.Tests.Resource.Http
 
         private string directory;
         private Receiver receiver;
-#if UNITY_EDITOR && UNITY_2022_1_OR_NEWER
+#if UNITY_EDITOR
         private InsecureHttpOption previousOption;
 #endif
 
@@ -72,7 +72,7 @@ namespace Blanketmen.Hypnos.Tests.Resource.Http
         {
             directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
             receiver = new Receiver(Path.Combine(directory, FileName));
-#if UNITY_EDITOR && UNITY_2022_1_OR_NEWER
+#if UNITY_EDITOR
             previousOption = PlayerSettings.insecureHttpOption;
             PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
 #endif
@@ -83,7 +83,7 @@ namespace Blanketmen.Hypnos.Tests.Resource.Http
         {
             try
             {
-#if UNITY_EDITOR && UNITY_2022_1_OR_NEWER
+#if UNITY_EDITOR
                 PlayerSettings.insecureHttpOption = previousOption;
 #endif
             }

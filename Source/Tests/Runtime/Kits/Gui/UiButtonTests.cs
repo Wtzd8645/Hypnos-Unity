@@ -61,14 +61,18 @@ namespace Blanketmen.Hypnos.Tests.Gui
             }
         }
 
+        private static int VertexCount(GameObject target)
+        {
+            Mesh mesh = target.GetComponent<CanvasRenderer>().GetMesh();
+            return mesh == null ? 0 : mesh.vertexCount;
+        }
+
         [UnityTest]
         public IEnumerator TransparentTargetReceivesRaycastsWithoutGeneratingVertices()
         {
             GameObject background = new GameObject("Background", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             background.transform.SetParent(root.transform, false);
             background.transform.SetAsFirstSibling();
-            UiVertexCounter drawnVertices = background.AddComponent<UiVertexCounter>();
-            UiVertexCounter vertices = button.gameObject.AddComponent<UiVertexCounter>();
             yield return null;
             Canvas.ForceUpdateCanvases();
             PointerEventData pointer = new PointerEventData(Events) { position = new Vector2(Screen.width, Screen.height) * 0.5f };
@@ -76,8 +80,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Events.RaycastAll(pointer, hits);
             Assert.That(hits, Is.Not.Empty);
             Assert.That(hits[0].gameObject, Is.SameAs(button.gameObject));
-            Assert.That(drawnVertices.Count, Is.Positive);
-            Assert.That(vertices.Count, Is.Zero);
+            Assert.That(VertexCount(background), Is.Positive);
+            Assert.That(VertexCount(button.gameObject), Is.Zero);
         }
     }
 }

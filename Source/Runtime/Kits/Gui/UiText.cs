@@ -59,8 +59,8 @@ namespace Blanketmen.Hypnos.Gui
             RefreshText();
         }
 
-        // TMP's setters are non-virtual. The optional flag has no effect in either supported version.
-        public new void SetText(string sourceText, bool shouldSyncTextInputBox = true)
+        // TMP's setters are non-virtual.
+        public new void SetText(string sourceText)
         {
             text = sourceText;
         }
@@ -76,6 +76,18 @@ namespace Blanketmen.Hypnos.Gui
         {
             ClearBinding();
             base.SetText(sourceText);
+        }
+
+        public new void SetText(ReadOnlySpan<char> sourceText)
+        {
+            ClearBinding();
+            base.SetText(sourceText);
+        }
+
+        public new void SetText(ReadOnlySpan<char> sourceText, int start, int length)
+        {
+            ClearBinding();
+            base.SetText(sourceText, start, length);
         }
 
         public new void SetText(char[] sourceText) => SetCharArray(sourceText);

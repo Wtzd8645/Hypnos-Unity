@@ -27,6 +27,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
                 Assignment("SetTextString", label => label.SetText("Hello 5")),
                 Assignment("SetTextFormat", label => label.SetText("Hello {0}", 5f)),
                 Assignment("SetTextBuilder", label => label.SetText(new StringBuilder("Hello 5"))),
+                Assignment("SetTextSpan", label => label.SetText("Hello 5".AsSpan())),
+                Assignment("SetTextSpanRange", label => label.SetText("[Hello 5]".AsSpan(), 1, 7)),
                 Assignment("SetTextCharacters", label => label.SetText("Hello 5".ToCharArray())),
                 Assignment("SetTextRange", label => label.SetText("[Hello 5]".ToCharArray(), 1, 7)),
                 Assignment("SetCharArray", label => label.SetCharArray("Hello 5".ToCharArray())),

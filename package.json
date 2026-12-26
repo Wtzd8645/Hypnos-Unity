@@ -2,12 +2,12 @@
     "name": "com.blanketmen.hypnos",
     "displayName": "Hypnos",
     "version": "0.0.1",
-    "unity": "2021.3",
+    "unity": "6000.7",
     "description": "An Unity framework that does not depend on Unity as much as possible.",
     "keywords": [ "framework" ],
     "dependencies": {
-      "com.cysharp.unitask": "2.5.10",
-      "com.unity.inputsystem": "1.3.0",
+      "com.cysharp.unitask": "2.5.11",
+      "com.unity.inputsystem": "6.7.0",
       "com.unity.modules.androidjni": "1.0.0",
       "com.unity.modules.animation": "1.0.0",
       "com.unity.modules.assetbundle": "1.0.0",
@@ -18,10 +18,9 @@
       "com.unity.modules.ui": "1.0.0",
       "com.unity.modules.uielements": "1.0.0",
       "com.unity.modules.unitywebrequest": "1.0.0",
-      "com.unity.scriptablebuildpipeline": "1.20.2",
-      "com.unity.test-framework": "1.3.1",
-      "com.unity.textmeshpro": "3.0.6",
-      "com.unity.ugui": "1.0.0"
+      "com.unity.scriptablebuildpipeline": "4.0.3",
+      "com.unity.test-framework": "1.9.0",
+      "com.unity.ugui": "2.7.0"
     },
     "samples": [
         {
@@ -31,7 +30,7 @@
         },
         {
             "displayName": "GUI Effects",
-            "description": "Requires Unity 6000.3+ and URP. Import the TMP Essential Resources from the installed version of TextMesh Pro, then open GuiEffects and press Play.",
+            "description": "Requires URP. Import the TMP Essential Resources, then open GuiEffects and press Play.",
             "path": "Samples~/GuiEffects"
         }
     ]

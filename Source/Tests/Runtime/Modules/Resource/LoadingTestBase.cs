@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using Blanketmen.Hypnos.Resource;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
@@ -15,8 +16,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
         private protected const string First = "First/item.prefab";
         private protected const string Second = "Second/item.prefab";
 
-        // GetAllLoadedAssetBundles omits streamed scene bundles in Unity 2021.3.
-        private protected static AssetBundle[] GetOpenBundles() => Resources.FindObjectsOfTypeAll<AssetBundle>();
+        private protected static AssetBundle[] GetOpenBundles() => AssetBundle.GetAllLoadedAssetBundles().ToArray();
 
         private protected static void CheckReferences(GameObject prefab)
         {

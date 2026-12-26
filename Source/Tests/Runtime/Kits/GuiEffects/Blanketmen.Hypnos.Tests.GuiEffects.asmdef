@@ -14,7 +14,6 @@
         "nunit.framework.dll"
     ],
     "defineConstraints": [
-        "UNITY_6000_3_OR_NEWER",
         "UNITY_INCLUDE_TESTS"
     ]
 }

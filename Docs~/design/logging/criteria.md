@@ -46,7 +46,7 @@ Warning 與 Error 必須及早保存，不等到程式關閉。未處理的例�
 
 ### G11 相容範圍
 
-Logging 相容於 Unity 2021.3 以上版本、.NET Standard 2.1 與 IL2CPP，支援 Standalone 與 Android ARM64。
+Logging 相容於 Unity 6.7 以上版本、.NET Standard 2.1 與 IL2CPP，支援 Standalone 與 Android ARM64。
 
 ## Non-goals
 

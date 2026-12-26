@@ -29,10 +29,6 @@ namespace Blanketmen.Hypnos.Editor.Build
             set => folder.asset = value;
         }
 
-#if UNITY_6000_3_OR_NEWER
         internal string FolderPath => AssetDatabase.GetAssetPath(folder.entityId);
-#else
-        internal string FolderPath => AssetDatabase.GetAssetPath(folder.instanceID);
-#endif
     }
 }

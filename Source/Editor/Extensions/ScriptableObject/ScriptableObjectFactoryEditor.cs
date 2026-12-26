@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
-using UnityEditor.ProjectWindowCallback;
 using UnityEngine;
 
 namespace Blanketmen.Hypnos.Editor
@@ -10,14 +9,6 @@ namespace Blanketmen.Hypnos.Editor
     public class ScriptableObjectFactoryEditor : EditorWindow
     {
         private const string EditorName = "ScriptableObject Factory";
-
-        private class ScriptableObjectEndNameEditAction : EndNameEditAction
-        {
-            public override void Action(int instanceId, string pathName, string resourceFile)
-            {
-                AssetDatabase.CreateAsset(EditorUtility.InstanceIDToObject(instanceId), AssetDatabase.GenerateUniqueAssetPath(pathName));
-            }
-        }
 
         [MenuItem(EnvironmentConfig.ProjectDir + EditorName, false, (int)EditorId.ScriptableObjectFactory)]
         public static void ShowWindow()
@@ -71,12 +62,7 @@ namespace Blanketmen.Hypnos.Editor
             if (GUILayout.Button("Create"))
             {
                 ScriptableObject so = CreateInstance(scriptableObjectTypeNames[selectIndex]);
-                ProjectWindowUtil.StartNameEditingIfProjectWindowExists(
-                    so.GetInstanceID(),
-                    CreateInstance<ScriptableObjectEndNameEditAction>(),
-                    scriptableObjectTypeNames[selectIndex] + EnvironmentConfig.ScriptableObjectExt,
-                    AssetPreview.GetMiniThumbnail(so),
-                    null);
+                ProjectWindowUtil.CreateAsset(so, scriptableObjectTypeNames[selectIndex] + EnvironmentConfig.ScriptableObjectExt);
             }
         }
 

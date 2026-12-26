@@ -78,11 +78,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             UiList list = Collection<UiList>();
             list.ResetCount(1000);
             yield return Point(Vector2.zero);
-#if UNITY_6000_0_OR_NEWER
             const float Notch = 1;
-#else
-            const float Notch = 120;
-#endif
             yield return Point(Vector2.zero, false, -Notch);
             float distance = list.AnchorIndex * 40 - Start(list.AnchorIndex);
             TestContext.WriteLine($"Wheel notch {Notch} moved {distance} reference pixels.");

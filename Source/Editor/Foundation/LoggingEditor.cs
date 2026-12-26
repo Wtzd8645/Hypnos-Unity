@@ -6,11 +6,6 @@ using UnityEditor;
 using UnityEditor.Callbacks;
 using UnityEngine;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
-#if UNITY_6000_3_OR_NEWER
-using AssetId = UnityEngine.EntityId;
-#else
-using AssetId = System.Int32;
-#endif
 
 namespace Blanketmen.Hypnos.Editor
 {
@@ -34,7 +29,7 @@ namespace Blanketmen.Hypnos.Editor
         private static void OnBeforeAssemblyReload() => LogManager.Active?.Dispose();
 
         [OnOpenAsset(0)]
-        private static bool OnOpenAsset(AssetId id, int line)
+        private static bool OnOpenAsset(EntityId id, int line)
         {
             try
             {

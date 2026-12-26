@@ -36,11 +36,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
 
         protected static T[] Instances<T>() where T : Object
         {
-#if UNITY_2023_1_OR_NEWER
-            return Object.FindObjectsByType<T>(FindObjectsSortMode.None);
-#else
-            return Object.FindObjectsOfType<T>();
-#endif
+            return Object.FindObjectsByType<T>();
         }
 
         protected static T Child<T>(Component parent, string name) where T : Component

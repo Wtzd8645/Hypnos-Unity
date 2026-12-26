@@ -137,9 +137,17 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 {
                     Array.Resize(ref bytes, bytes.Length / 2);
                 }
+                else if (damage == "header")
+                {
+                    bytes[assetId == Protected ? 1 : 0] ^= 1;
+                }
                 else
                 {
-                    bytes[damage == "header" ? (assetId == Protected ? 1 : 0) : bytes.Length - 1] ^= 1;
+                    // Unity may pad the end of a bundle, and damage to the padding leaves the content intact.
+                    for (int index = bytes.Length - 32; index < bytes.Length; index++)
+                    {
+                        bytes[index] ^= 0xFF;
+                    }
                 }
                 File.WriteAllBytes(path, bytes);
                 int calls = source.calls.Count;

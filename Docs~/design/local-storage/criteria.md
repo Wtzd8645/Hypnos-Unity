@@ -42,7 +42,7 @@
 
 ### G10 相容範圍
 
-模組相容於 Unity 2021.3 以上版本、.NET Standard 2.1 與 IL2CPP，支援 Standalone、Android ARM64 與 iOS。
+模組相容於 Unity 6.7 以上版本、.NET Standard 2.1 與 IL2CPP，支援 Standalone、Android ARM64 與 iOS。
 
 ## Non-goals
 

@@ -6,6 +6,7 @@ using UnityEditor.Build.Content;
 using UnityEditor.Build.Pipeline;
 using UnityEditor.Build.Pipeline.Injector;
 using UnityEditor.Build.Pipeline.Interfaces;
+using UnityEngine;
 
 namespace Blanketmen.Hypnos.Editor.Build
 {

@@ -1,5 +1,6 @@
 ﻿using UnityEditor.IMGUI.Controls;
 using UnityEngine;
+using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<int>;
 
 namespace Blanketmen.Hypnos.Editor.Build
 {

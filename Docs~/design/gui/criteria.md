@@ -42,7 +42,7 @@
 
 ### G10 相容範圍
 
-模組相容於 Unity 2021.3 以上版本與 IL2CPP，支援 Standalone 與 Android ARM64。視覺特效只支援 Unity 6000.3 以上版本的 URP。
+模組相容於 Unity 6.7 以上版本與 IL2CPP，支援 Standalone 與 Android ARM64。視覺特效只支援 URP。
 
 ## Non-goals
 

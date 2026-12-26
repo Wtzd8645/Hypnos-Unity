@@ -9,9 +9,9 @@ logging, and time management. It also includes [Editor tools](Source/Editor/).
 Use a Unity project with an Editor version compatible with the `unity` field in
 [package.json](package.json). Git must be on the system path for the Git URL below.
 
-1. Provide UniTask 2.5.10 before installing Hypnos. Unity's default registry
+1. Provide UniTask 2.5.11 before installing Hypnos. Unity's default registry
    does not host it. In Package Manager, choose **Add package from git URL** and
-   enter `https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#2.5.10`.
+   enter `https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#2.5.11`.
    Confirm that UniTask (`com.cysharp.unitask`) appears in the project.
 2. In Package Manager, choose the option to install a package from disk.
 3. Select `package.json` at the root of this checkout. Package Manager should
@@ -24,7 +24,7 @@ upgrade. In Package Manager, import **GUI Gallery** from Hypnos's **Samples** ta
 Open `Gallery.unity` in the imported sample and press Play. Select **Dialog** and
 confirm it. The gallery shows your answer.
 
-The separate **GUI Effects** sample requires Unity 6000.3 or later and the Universal Render Pipeline (URP).
+The separate **GUI Effects** sample requires the Universal Render Pipeline (URP).
 
 In your own scene, use one enabled `GuiEventSystem` with an
 `InputSystemUIInputModule` for the lifetime of the GUI. Pass that event system

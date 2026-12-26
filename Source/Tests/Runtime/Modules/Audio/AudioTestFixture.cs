@@ -44,11 +44,7 @@ namespace Blanketmen.Hypnos.Tests.Audio
 
         protected static T[] SceneObjects<T>() where T : Object
         {
-#if UNITY_2022_2_OR_NEWER
-            return Object.FindObjectsByType<T>(FindObjectsSortMode.None);
-#else
-            return Object.FindObjectsOfType<T>();
-#endif
+            return Object.FindObjectsByType<T>();
         }
 
         private readonly List<Object> owned = new List<Object>();

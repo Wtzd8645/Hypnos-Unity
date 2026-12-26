@@ -147,10 +147,8 @@ namespace Blanketmen.Hypnos.Tests.Editor.Audio
         [TestCase("truncated reference", true)]
         [TestCase("truncated payload", true)]
         [TestCase("truncated sibling", true)]
-#if UNITY_6000_0_OR_NEWER
         [TestCase("missing script", false)]
         [TestCase("missing script", true)]
-#endif
         public void UnreadableCueIsIncompleteAndCannotPass(string damage, bool isEmbedded)
         {
             bool withSibling = damage == "truncated sibling";
