@@ -31,7 +31,7 @@ extern "C" OSStatus HypnosKeychainRead(const char *service, const char *key, CFT
     OSStatus status = CopyRecord(ItemQuery(service, key), record);
     if (status == errSecSuccess)
     {
-        // The caller releases the retained record after copying its bytes.
+        // The caller releases the retained record with CFRelease after copying its bytes.
         CFDataRef data = (CFDataRef)*record;
         *bytes = CFDataGetBytePtr(data);
         *length = (int)CFDataGetLength(data);
