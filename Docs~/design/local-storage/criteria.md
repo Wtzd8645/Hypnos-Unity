@@ -10,11 +10,11 @@
 
 ### G2 以鍵存取型別化的值
 
-使用端以鍵讀取、寫入與刪除[一般資料](../../glossary/local-storage.md#plain-data)與[受保護資料](../../glossary/local-storage.md#protected-data)，並以自己的資料型別存取內容。兩類資料的存取方式相同。
+使用端以鍵讀取、寫入與刪除[一般資料](../../glossary/local-storage.md#plain-data)與[受保護資料](../../glossary/local-storage.md#protected-data)，並以自己的資料型別存取內容。
 
-### G3 格式可替換
+### G3 使用端決定格式
 
-使用端無須自備保存格式即可保存資料，也可以改用自己的格式。
+使用端能決定資料的保存格式，包括[存檔摘要](../../glossary/local-storage.md#save-summary)。
 
 ### G4 寫入完整
 
@@ -36,9 +36,9 @@
 
 使用端可保存多份[遊戲存檔](../../glossary/local-storage.md#game-save)並列出它們。使用端無須讀出整份存檔，即可取得每份存檔的名稱、寫入時間與[存檔摘要](../../glossary/local-storage.md#save-summary)。損壞的存檔仍會列出，且可辨識。
 
-### G9 存檔不阻塞主執行緒
+### G9 等待存檔讀寫時不停頓
 
-存檔的壓縮與檔案讀寫不得佔用 Unity 主執行緒。
+使用端存取遊戲存檔時，遊戲不必停下來等待裝置讀寫。
 
 ### G10 相容範圍
 
