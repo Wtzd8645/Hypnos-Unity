@@ -75,5 +75,5 @@ Shader "Hypnos/UI/Graphic"
             ENDCG
         }
     }
-    CustomEditor "Blanketmen.Hypnos.Gui.Effects.Editor.UiGraphicShaderInspector"
+    CustomEditor "Blanketmen.Hypnos.Editor.Gui.UiGraphicShaderInspector"
 }

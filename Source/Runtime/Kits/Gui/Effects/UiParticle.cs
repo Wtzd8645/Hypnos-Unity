@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Blanketmen.Hypnos.Gui.Effects
+namespace Blanketmen.Hypnos.Gui
 {
     /// <summary>
     /// Renders this object's particle system in Canvas order. Add one per child system.

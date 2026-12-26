@@ -2,11 +2,11 @@
 using UnityEditor;
 using UnityEngine;
 
-namespace Blanketmen.Hypnos.Tests.GuiEffects
+namespace Blanketmen.Hypnos.Tests.Gui
 {
     internal static class EffectTemplates
     {
-        private const string Path = "Packages/com.blanketmen.hypnos/Resource/Tests/GuiEffects/EffectTemplates.prefab";
+        private const string Path = "Packages/com.blanketmen.hypnos/Resource/Tests/Gui/EffectTemplates.prefab";
 
         // Instantiate authored components so Play Mode exercises the references serialized into prefabs.
         internal static T Create<T>(Transform parent) where T : Component

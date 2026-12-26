@@ -261,7 +261,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cf53d52c3d555e8478df5ce351a8f869, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui.Effects::Blanketmen.Hypnos.Gui.Effects.UiSoftMask
+  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.UiSoftMask
   shape: {fileID: 0}
   graphicShader: {fileID: 4800000, guid: 923991505197ea349900f3e7fa5d0fae, type: 3}
   textShader: {fileID: 4800000, guid: 7e934b55566f3204cb39c54f45ebfb97, type: 3}

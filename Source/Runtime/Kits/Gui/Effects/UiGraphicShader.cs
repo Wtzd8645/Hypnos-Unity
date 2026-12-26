@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Blanketmen.Hypnos.Gui.Effects
+namespace Blanketmen.Hypnos.Gui
 {
     public static class UiGraphicShader
     {

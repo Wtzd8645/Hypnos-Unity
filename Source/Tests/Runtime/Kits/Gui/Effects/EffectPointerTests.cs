@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Collections.Generic;
-using Blanketmen.Hypnos.Gui.Effects;
+using Blanketmen.Hypnos.Gui;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
-namespace Blanketmen.Hypnos.Tests.GuiEffects
+namespace Blanketmen.Hypnos.Tests.Gui
 {
     [Category("Behavior")]
     public sealed class EffectPointerTests

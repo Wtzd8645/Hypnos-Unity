@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Blanketmen.Hypnos.Gui.Effects
+namespace Blanketmen.Hypnos.Gui
 {
     internal sealed class MaskBinding : IMaterialModifier
     {

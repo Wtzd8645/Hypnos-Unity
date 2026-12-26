@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Blanketmen.Hypnos.Gui.Effects
+namespace Blanketmen.Hypnos.Gui
 {
     [AddComponentMenu("")]
     internal sealed class MaskModifier : MonoBehaviour, IMaterialModifier

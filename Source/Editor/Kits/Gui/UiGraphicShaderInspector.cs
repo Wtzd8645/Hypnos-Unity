@@ -1,7 +1,8 @@
+using Blanketmen.Hypnos.Gui;
 using UnityEditor;
 using UnityEngine;
 
-namespace Blanketmen.Hypnos.Gui.Effects.Editor
+namespace Blanketmen.Hypnos.Editor.Gui
 {
     public sealed class UiGraphicShaderInspector : ShaderGUI
     {

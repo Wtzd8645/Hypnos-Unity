@@ -6,7 +6,7 @@ using UnityEngine.Sprites;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
-namespace Blanketmen.Hypnos.Gui.Effects
+namespace Blanketmen.Hypnos.Gui
 {
     // Each mask owns its cache. uGUI has already distinguished stencil states in the source material.
     internal sealed class MaskMaterials

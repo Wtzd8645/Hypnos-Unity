@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Blanketmen.Hypnos.Gui;
-using Blanketmen.Hypnos.Gui.Effects;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;

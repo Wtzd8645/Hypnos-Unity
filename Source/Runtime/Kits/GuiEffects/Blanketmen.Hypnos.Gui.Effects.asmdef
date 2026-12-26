@@ -1,9 +1,0 @@
-{
-    "name": "Blanketmen.Hypnos.Gui.Effects",
-    "rootNamespace": "Blanketmen.Hypnos.Gui.Effects",
-    "references": [
-        "Blanketmen.Hypnos.Foundation",
-        "Unity.TextMeshPro",
-        "UnityEngine.UI"
-    ]
-}

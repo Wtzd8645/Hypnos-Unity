@@ -2,7 +2,6 @@
     "name": "Blanketmen.Hypnos.Samples.GuiEffects",
     "rootNamespace": "Blanketmen.Hypnos.Samples.GuiEffects",
     "references": [
-        "Blanketmen.Hypnos.Gui.Effects",
         "Blanketmen.Hypnos.Gui",
         "Blanketmen.Hypnos",
         "Unity.TextMeshPro",

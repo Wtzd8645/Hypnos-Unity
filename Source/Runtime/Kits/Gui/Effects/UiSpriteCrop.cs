@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Blanketmen.Hypnos.Gui.Effects
+namespace Blanketmen.Hypnos.Gui
 {
     /// <summary>Add to an Image to measure Graphic shader crop fractions in the image rectangle within an atlas.</summary>
     [RequireComponent(typeof(Image))]

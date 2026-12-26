@@ -1,4 +1,4 @@
-namespace Blanketmen.Hypnos.Gui.Effects
+namespace Blanketmen.Hypnos.Gui
 {
     public enum UiBlendMode
     {
