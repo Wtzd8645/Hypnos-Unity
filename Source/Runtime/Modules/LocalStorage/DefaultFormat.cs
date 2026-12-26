@@ -49,13 +49,20 @@ namespace Blanketmen.Hypnos.LocalStorage
                     break;
                 case Kind.Object:
                     const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-                    if (type == typeof(object) || !type.IsDefined(typeof(SerializableAttribute), false) || type.IsAbstract ||
+                    // Which Unity types are serializable, and their fields, depends on the Unity version.
+                    if (type == typeof(object) || IsUnityAssembly(type.Assembly) || !type.IsDefined(typeof(SerializableAttribute), false) || type.IsAbstract ||
                         (!type.IsValueType && type.GetConstructor(Flags, null, Type.EmptyTypes, null) == null))
                         throw new NotSupportedException($"Unsupported storage type: {type}.");
                     foreach (FieldInfo field in GetFields(type).Values)
                         Validate(field.FieldType, visited);
                     break;
             }
+        }
+
+        private static bool IsUnityAssembly(Assembly assembly)
+        {
+            string name = assembly.GetName().Name;
+            return name == "UnityEngine" || name.StartsWith("UnityEngine.", StringComparison.Ordinal);
         }
 
         private static bool IsFrameworkAssembly(Assembly assembly)
