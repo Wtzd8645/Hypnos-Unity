@@ -4,7 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine.Networking;
 
-namespace Blanketmen.Hypnos.Resource.Http
+namespace Blanketmen.Hypnos.Resource
 {
     /// <summary>Fetches immutable files from a static HTTP or HTTPS directory on the Unity main thread.</summary>
     public sealed class HttpContentSource : IContentSource

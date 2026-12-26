@@ -6,7 +6,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine.Networking;
 
-namespace Blanketmen.Hypnos.Resource.Http
+namespace Blanketmen.Hypnos.Resource
 {
     internal sealed class HttpContentHandler : DownloadHandlerScript
     {

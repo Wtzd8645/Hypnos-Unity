@@ -7,7 +7,7 @@ using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 
-namespace Blanketmen.Hypnos.Tests.Resource.Http
+namespace Blanketmen.Hypnos.Tests.Resource
 {
     public sealed class LocalHttpServer : IDisposable
     {

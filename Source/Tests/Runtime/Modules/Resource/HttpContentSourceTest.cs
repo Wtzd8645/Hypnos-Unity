@@ -7,7 +7,6 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using Blanketmen.Hypnos.Resource;
-using Blanketmen.Hypnos.Resource.Http;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 #if UNITY_EDITOR
@@ -15,7 +14,7 @@ using UnityEditor;
 #endif
 using UnityEngine.TestTools;
 
-namespace Blanketmen.Hypnos.Tests.Resource.Http
+namespace Blanketmen.Hypnos.Tests.Resource
 {
     [Category("Behavior")]
     public class HttpContentSourceTest
