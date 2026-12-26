@@ -20,7 +20,7 @@
 
 <a id="remote-time"></a>
 
-**遠端時間 (Remote Time)**　另一端（例如伺服器）時間線上的時刻，起點與單位由使用端的協定定義。本地只能依[對時樣本](#sync-sample)估計。
+**遠端時間 (Remote Time)**　另一端（例如伺服器）時間線上的時刻，起點由使用端的協定定義。本地只能依[對時樣本](#sync-sample)估計。
 
 <a id="sync-sample"></a>
 

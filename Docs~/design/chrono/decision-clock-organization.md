@@ -1,6 +1,6 @@
 # 時鐘以樹狀階層組織，上層影響下層
 
-Hypnos Chrono（C#）的[時鐘](../../glossary/chrono.md#clock)以樹狀階層組織。[真實時鐘](../../glossary/chrono.md#real-clock)是唯一的根，其他時鐘都有一個上層時鐘，上層的暫停與[流速](../../glossary/chrono.md#rate)會影響其下所有時鐘。[計時器](../../glossary/chrono.md#timer)可依附於任一時鐘。這項決定依據[設計準則](criteria.md)中的分層控制時間（G2）與計時（G4）需求。
+Hypnos Chrono（C#）的[時鐘](../../glossary/chrono.md#clock)以樹狀階層組織。[真實時鐘](../../glossary/chrono.md#real-clock)是唯一的根，其他時鐘都有一個上層時鐘，上層的暫停與[流速](../../glossary/chrono.md#rate)會影響其下所有時鐘。[計時器](../../glossary/chrono.md#timer)可依附於任一時鐘。這項決定依據[設計準則](criteria.md)中的整體與個別的時間控制（G2）與計時（G4）需求。
 
 遊戲同時需要整體的控制（暫停、慢動作）與個別的控制（單一群組或角色的加減速），兩者還會疊加，例如慢動作期間某個角色仍比其他角色快。採用階層後，整體的變更只需設定一個時鐘，個別對象也不必知道上層目前的狀態。介面等不應受影響的部分直接使用真實時鐘。
 
