@@ -21,24 +21,24 @@ namespace Blanketmen.Hypnos.Tests.Resource
             ContentManifest target = RawManifest(2);
             ControlledFiles files = new ControlledFiles { beforeReplace = () => throw new IOException("Disk full", 112) };
             ContentStorage local = OpenStorage(files);
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 2), local);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 2), local);
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver, target.Write()));
             try
             {
-                await module.StartAsync();
-                Assert.AreEqual(ResourceFailure.InsufficientSpace, (await module.FetchManifestAsync(target.VersionId)).Failure);
-                Assert.AreEqual(original, module.CurrentVersionId);
-                Assert.AreEqual(ResourceFailure.ManifestNotFound, module.GetRequiredBytes(target.VersionId, SingleFile).Failure);
+                await manager.StartAsync();
+                Assert.AreEqual(ResourceFailure.InsufficientSpace, (await manager.FetchManifestAsync(target.VersionId)).Failure);
+                Assert.AreEqual(original, manager.CurrentVersionId);
+                Assert.AreEqual(ResourceFailure.ManifestNotFound, manager.GetRequiredBytes(target.VersionId, SingleFile).Failure);
                 Assert.AreEqual(1, source.calls.Count);
 
                 files.beforeReplace = null;
-                Assert.IsTrue((await module.FetchManifestAsync(target.VersionId)).IsSuccess);
-                Assert.AreEqual(1, module.GetRequiredBytes(target.VersionId, SingleFile).Value);
-                Assert.AreEqual(original, module.CurrentVersionId);
+                Assert.IsTrue((await manager.FetchManifestAsync(target.VersionId)).IsSuccess);
+                Assert.AreEqual(1, manager.GetRequiredBytes(target.VersionId, SingleFile).Value);
+                Assert.AreEqual(original, manager.CurrentVersionId);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 
@@ -53,17 +53,17 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 await release.Task;
                 return Send(receiver, manifest.Write());
             };
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), storage);
-            await module.StartAsync();
-            UniTask<ResourceResult> first = module.FetchManifestAsync(version);
-            UniTask<ResourceResult> second = module.FetchManifestAsync(version);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), storage);
+            await manager.StartAsync();
+            UniTask<ResourceResult> first = manager.FetchManifestAsync(version);
+            UniTask<ResourceResult> second = manager.FetchManifestAsync(version);
             release.TrySetResult();
             Assert.IsTrue((await first).IsSuccess);
             Assert.IsTrue((await second).IsSuccess);
-            Assert.IsTrue((await module.FetchManifestAsync(version)).IsSuccess);
+            Assert.IsTrue((await manager.FetchManifestAsync(version)).IsSuccess);
             CollectionAssert.AreEqual(new[] { (version, 0L) }, source.calls);
             Assert.AreEqual(version, storage.ReadManifest(version).Value.VersionId);
-            Assert.IsNull(module.CurrentVersionId);
+            Assert.IsNull(manager.CurrentVersionId);
         });
 
         [UnityTest, Timeout(10000)]
@@ -73,13 +73,13 @@ namespace Blanketmen.Hypnos.Tests.Resource
             string version = ContentHash.Compute(future);
             source.respond = (name, offset, receiver, token) =>
                 UniTask.FromResult(Send(receiver, source.calls.Count <= 2 ? new byte[] { 8 } : future));
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 1), storage);
-            await module.StartAsync();
-            Assert.AreEqual(ResourceFailure.FileDamaged, (await module.FetchManifestAsync(version)).Failure);
-            Assert.AreEqual(ResourceFailure.UnsupportedManifestFormat, (await module.FetchManifestAsync(version)).Failure);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 1), storage);
+            await manager.StartAsync();
+            Assert.AreEqual(ResourceFailure.FileDamaged, (await manager.FetchManifestAsync(version)).Failure);
+            Assert.AreEqual(ResourceFailure.UnsupportedManifestFormat, (await manager.FetchManifestAsync(version)).Failure);
             CollectionAssert.AreEqual(new[] { (version, 0L), (version, 0L), (version, 0L) }, source.calls);
             Assert.AreEqual(ResourceFailure.ManifestNotFound, storage.ReadManifest(version).Failure);
-            Assert.IsNull(module.CurrentVersionId);
+            Assert.IsNull(manager.CurrentVersionId);
         });
 
         [UnityTest, Timeout(10000)]
@@ -92,19 +92,19 @@ namespace Blanketmen.Hypnos.Tests.Resource
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.ManifestName), manifest.Write());
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileListName), InstallerLayout.WriteFileList(new[] { hash }));
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileName(hash)), new byte[] { 1 });
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory), storage);
-            UniTask<ResourceResult> fetch = module.FetchManifestAsync(version);
-            UniTask<ActivationResult> activation = module.ActivateAsync(version);
-            UniTask<ResourceResult> download = module.DownloadAsync(version, SingleFile);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory), storage);
+            UniTask<ResourceResult> fetch = manager.FetchManifestAsync(version);
+            UniTask<ActivationResult> activation = manager.ActivateAsync(version);
+            UniTask<ResourceResult> download = manager.DownloadAsync(version, SingleFile);
             Assert.AreEqual(UniTaskStatus.Pending, fetch.Status);
             Assert.AreEqual(UniTaskStatus.Pending, activation.Status);
             Assert.AreEqual(UniTaskStatus.Pending, download.Status);
-            Assert.Throws<InvalidOperationException>(() => module.GetRequiredBytes(version, SingleFile));
-            Assert.IsTrue((await module.StartAsync()).IsSuccess);
+            Assert.Throws<InvalidOperationException>(() => manager.GetRequiredBytes(version, SingleFile));
+            Assert.IsTrue((await manager.StartAsync()).IsSuccess);
             Assert.IsTrue((await fetch).IsSuccess);
             Assert.IsTrue((await activation).IsSuccess);
             Assert.IsTrue((await download).IsSuccess);
-            Assert.AreEqual(0, module.GetRequiredBytes(version, SingleFile).Value);
+            Assert.AreEqual(0, manager.GetRequiredBytes(version, SingleFile).Value);
         });
 
         [UnityTest, Timeout(10000)]
@@ -112,17 +112,17 @@ namespace Blanketmen.Hypnos.Tests.Resource
         {
             string first = Save(RawManifest(1));
             string missing = RawManifest(2).VersionId;
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory), storage);
-            await module.StartAsync();
-            Assert.AreEqual(ResourceFailure.ManifestNotFound, module.GetRequiredBytes(missing, SingleFile).Failure);
-            Assert.AreEqual(ResourceFailure.ManifestNotFound, (await module.DownloadAsync(missing, SingleFile)).Failure);
-            Assert.AreEqual(ResourceFailure.ManifestNotFound, (await module.ActivateAsync(missing)).Failure);
-            Assert.IsTrue((await module.FetchManifestAsync(first)).IsSuccess);
-            Assert.IsTrue((await module.ActivateAsync(first)).IsSuccess);
-            StringAssert.Contains(missing, (await CaptureAsync(module.FetchManifestAsync(missing))).Message);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory), storage);
+            await manager.StartAsync();
+            Assert.AreEqual(ResourceFailure.ManifestNotFound, manager.GetRequiredBytes(missing, SingleFile).Failure);
+            Assert.AreEqual(ResourceFailure.ManifestNotFound, (await manager.DownloadAsync(missing, SingleFile)).Failure);
+            Assert.AreEqual(ResourceFailure.ManifestNotFound, (await manager.ActivateAsync(missing)).Failure);
+            Assert.IsTrue((await manager.FetchManifestAsync(first)).IsSuccess);
+            Assert.IsTrue((await manager.ActivateAsync(first)).IsSuccess);
+            StringAssert.Contains(missing, (await CaptureAsync(manager.FetchManifestAsync(missing))).Message);
             StringAssert.Contains(ContentHash.Compute(new byte[] { 1 }),
-                (await CaptureAsync(module.DownloadAsync(first, SingleFile))).Message);
-            Assert.AreEqual(first, module.CurrentVersionId);
+                (await CaptureAsync(manager.DownloadAsync(first, SingleFile))).Message);
+            Assert.AreEqual(first, manager.CurrentVersionId);
         });
 
         [UnityTest, Timeout(10000)]
@@ -132,8 +132,8 @@ namespace Blanketmen.Hypnos.Tests.Resource
             storage.WriteActivation(original);
             ContentManifest manifest = RawManifest(6);
             string target = manifest.VersionId;
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 1), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 1), storage);
+            await manager.StartAsync();
             using CancellationTokenSource cancel = new CancellationTokenSource();
             source.respond = async (name, offset, receiver, token) =>
             {
@@ -150,13 +150,13 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 }
                 return Send(receiver, manifest.Write());
             };
-            UniTask<ResourceResult> task = module.FetchManifestAsync(target, cancel.Token);
+            UniTask<ResourceResult> task = manager.FetchManifestAsync(target, cancel.Token);
             await UniTask.WaitUntil(() => source.calls.Count > 0);
             cancel.Cancel();
             Assert.AreEqual(ResourceFailure.Canceled, (await task).Failure);
             Assert.AreEqual(ResourceFailure.ManifestNotFound, storage.ReadManifest(target).Failure);
-            Assert.IsTrue((await module.FetchManifestAsync(target)).IsSuccess);
-            Assert.AreEqual(original, module.CurrentVersionId);
+            Assert.IsTrue((await manager.FetchManifestAsync(target)).IsSuccess);
+            Assert.AreEqual(original, manager.CurrentVersionId);
             CollectionAssert.AreEqual(new long[] { 0, 0, 0 }, source.calls.Select(call => call.offset));
         });
 
@@ -172,31 +172,31 @@ namespace Blanketmen.Hypnos.Tests.Resource
             File.WriteAllBytes(path, new byte[] { 1 });
             source.respond = (name, offset, receiver, token) =>
                 UniTask.FromResult(Send(receiver, name == target ? manifest.Write() : data, offset));
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), storage);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), storage);
             try
             {
-                Assert.IsTrue((await module.StartAsync()).IsSuccess);
+                Assert.IsTrue((await manager.StartAsync()).IsSuccess);
                 ResourceFailure[] failures =
                 {
-                    (await module.ActivateAsync(target)).Failure,
-                    module.GetRequiredBytes(target, SingleFile).Failure,
-                    (await module.DownloadAsync(target, SingleFile)).Failure
+                    (await manager.ActivateAsync(target)).Failure,
+                    manager.GetRequiredBytes(target, SingleFile).Failure,
+                    (await manager.DownloadAsync(target, SingleFile)).Failure
                 };
                 Assert.That(failures, Is.All.EqualTo(ResourceFailure.ManifestNotFound));
                 Assert.IsEmpty(source.calls);
-                Assert.AreEqual(original, module.CurrentVersionId);
+                Assert.AreEqual(original, manager.CurrentVersionId);
 
-                Assert.IsTrue((await module.FetchManifestAsync(target)).IsSuccess);
+                Assert.IsTrue((await manager.FetchManifestAsync(target)).IsSuccess);
                 CollectionAssert.AreEqual(manifest.Write(), File.ReadAllBytes(path));
-                Assert.AreEqual(data.Length, module.GetRequiredBytes(target, SingleFile).Value);
-                Assert.IsTrue((await module.DownloadAsync(target, SingleFile)).IsSuccess);
-                Assert.IsTrue((await module.ActivateAsync(target)).IsSuccess);
-                Assert.AreEqual(target, module.CurrentVersionId);
+                Assert.AreEqual(data.Length, manager.GetRequiredBytes(target, SingleFile).Value);
+                Assert.IsTrue((await manager.DownloadAsync(target, SingleFile)).IsSuccess);
+                Assert.IsTrue((await manager.ActivateAsync(target)).IsSuccess);
+                Assert.AreEqual(target, manager.CurrentVersionId);
                 CollectionAssert.AreEqual(new[] { (target, 0L), (ContentHash.Compute(data), 0L) }, source.calls);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 
@@ -208,10 +208,10 @@ namespace Blanketmen.Hypnos.Tests.Resource
             byte[] newer = BitConverter.GetBytes(ContentManifest.FormatVersion + 1);
             string version = ContentHash.Compute(newer);
             File.WriteAllBytes(Path.Combine(directory, "Hypnos.Resource", "manifests", version), newer);
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), storage);
-            await module.StartAsync();
-            Assert.AreEqual(ResourceFailure.UnsupportedManifestFormat, (await module.ActivateAsync(version)).Failure);
-            Assert.AreEqual(original, module.CurrentVersionId);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), storage);
+            await manager.StartAsync();
+            Assert.AreEqual(ResourceFailure.UnsupportedManifestFormat, (await manager.ActivateAsync(version)).Failure);
+            Assert.AreEqual(original, manager.CurrentVersionId);
             Assert.AreEqual(original, storage.ReadActivation());
             Assert.IsEmpty(source.calls);
         });

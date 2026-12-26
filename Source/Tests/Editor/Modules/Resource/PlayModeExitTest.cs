@@ -29,10 +29,10 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         }
 
         [SerializeField] private PlayModeSession session = new PlayModeSession();
-        private ResourceModule module;
+        private ResourceManager manager;
         private UniTask ending;
 
-        private void OnQuitting() => ending = module.EndAsync();
+        private void OnQuitting() => ending = manager.EndAsync();
 
         [UnityTest, Timeout(45000)]
         public IEnumerator ShutdownCompletesWhenTheSourceReturnsAfterLeavingPlayMode()
@@ -40,13 +40,13 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             yield return session.Enter();
             string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
             DelayedSource source = new DelayedSource();
-            module = new ResourceModule(new ResourceOptions(directory, source),
+            manager = new ResourceManager(new ResourceOptions(directory, source),
                 new ContentStorage(directory, new FileInstallerContent(Path.Combine(directory, "installer"))));
             Application.quitting += OnQuitting;
             try
             {
-                yield return UniTask.ToCoroutine(async () => Assert.IsTrue((await module.StartAsync()).IsSuccess));
-                UniTask<ResourceResult> fetch = module.FetchManifestAsync(new string('a', 64));
+                yield return UniTask.ToCoroutine(async () => Assert.IsTrue((await manager.StartAsync()).IsSuccess));
+                UniTask<ResourceResult> fetch = manager.FetchManifestAsync(new string('a', 64));
                 Assert.AreEqual(UniTaskStatus.Pending, fetch.Status);
                 yield return new ExitPlayMode();
                 double deadline = EditorApplication.timeSinceStartup + 10;
@@ -70,7 +70,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             {
                 Application.quitting -= OnQuitting;
                 source.response.TrySetResult(ContentSourceResult.TemporaryFailure);
-                module.EndAsync().Forget();
+                manager.EndAsync().Forget();
                 Directory.Delete(directory, true);
             }
         }

@@ -128,15 +128,15 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Header header = new Header("exit");
             string installer = Path.Combine(releases, "installer", "Hypnos");
             AssetBundle[] initial = Resources.FindObjectsOfTypeAll<AssetBundle>();
-            ResourceModule module = new ResourceModule(new ResourceOptions(releases, protections: new[] { header }, logCategory: Category),
+            ResourceManager manager = new ResourceManager(new ResourceOptions(releases, protections: new[] { header }, logCategory: Category),
                 new ContentStorage(releases, new FileInstallerContent(installer)));
-            ResourceModule loading = new ResourceModule(new ResourceOptions(Path.Combine(releases, "loading"), editorContent: EditorContent.Direct));
-            ResourceModule active = new ResourceModule(new ResourceOptions(Path.Combine(releases, "active"), editorContent: EditorContent.Direct));
+            ResourceManager loading = new ResourceManager(new ResourceOptions(Path.Combine(releases, "loading"), editorContent: EditorContent.Direct));
+            ResourceManager active = new ResourceManager(new ResourceOptions(Path.Combine(releases, "active"), editorContent: EditorContent.Direct));
             UniTask ending = default;
             UniTask loadingEnd = default;
             void OnQuit()
             {
-                ending = module.EndAsync();
+                ending = manager.EndAsync();
                 loadingEnd = loading.EndAsync();
             }
             Application.quitting += OnQuit;
@@ -147,15 +147,15 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                 {
                     Assert.IsTrue((await loading.StartAsync()).IsSuccess);
                     Assert.IsTrue((await active.StartAsync()).IsSuccess);
-                    Assert.IsTrue((await module.StartAsync()).IsSuccess);
+                    Assert.IsTrue((await manager.StartAsync()).IsSuccess);
                 });
                 UniTask<ResourceResult<IAssetHandle<GameObject>>>[] requests;
                 if (withProtection)
                 {
                     yield return UniTask.ToCoroutine(async () =>
-                        Assert.IsTrue((await module.LoadAssetAsync<GameObject>("Held/item.prefab")).IsSuccess));
+                        Assert.IsTrue((await manager.LoadAssetAsync<GameObject>("Held/item.prefab")).IsSuccess));
                     Assert.AreEqual(1, header.opened);
-                    UniTask<ResourceResult<IAssetHandle<GameObject>>> wrapped = module.LoadAssetAsync<GameObject>("Protected/item.prefab");
+                    UniTask<ResourceResult<IAssetHandle<GameObject>>> wrapped = manager.LoadAssetAsync<GameObject>("Protected/item.prefab");
                     double openedBy = EditorApplication.timeSinceStartup + 10;
                     while (header.opened < 2 && EditorApplication.timeSinceStartup < openedBy)
                     {
@@ -165,13 +165,13 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                     requests = new[]
                     {
                         wrapped,
-                        module.LoadAssetAsync<GameObject>("Failed/item.prefab"),
-                        module.LoadAssetAsync<GameObject>("Canceled/item.prefab")
+                        manager.LoadAssetAsync<GameObject>("Failed/item.prefab"),
+                        manager.LoadAssetAsync<GameObject>("Canceled/item.prefab")
                     };
                 }
                 else
                 {
-                    requests = PlainGroups.Select(group => module.LoadAssetAsync<GameObject>(group + "/item.prefab")).ToArray();
+                    requests = PlainGroups.Select(group => manager.LoadAssetAsync<GameObject>(group + "/item.prefab")).ToArray();
                 }
                 Assert.IsTrue(requests.All(request => request.Status == UniTaskStatus.Pending));
                 UniTask<ResourceResult<ISceneHandle>> scene = loading.LoadSceneAsync("Direct/Map.unity");
@@ -223,7 +223,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                 Application.quitting -= OnQuit;
                 active.EndAsync().Forget();
                 loading.EndAsync().Forget();
-                module.EndAsync().Forget();
+                manager.EndAsync().Forget();
                 header.resume.TrySetResult();
             }
         }
@@ -255,13 +255,13 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.ManifestName), manifest.Write());
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileListName), InstallerLayout.WriteFileList(new[] { hash }));
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileName(hash)), data);
-            ResourceModule held = new ResourceModule(new ResourceOptions(Path.Combine(releases, "held"), editorContent: EditorContent.Direct));
-            ResourceModule loading = new ResourceModule(new ResourceOptions(Path.Combine(releases, "loading"), editorContent: EditorContent.Direct));
+            ResourceManager held = new ResourceManager(new ResourceOptions(Path.Combine(releases, "held"), editorContent: EditorContent.Direct));
+            ResourceManager loading = new ResourceManager(new ResourceOptions(Path.Combine(releases, "loading"), editorContent: EditorContent.Direct));
             PackagedInstallerContent packaged = new PackagedInstallerContent(new Uri(installer).AbsoluteUri);
-            ResourceModule copying = new ResourceModule(new ResourceOptions(releases), new ContentStorage(releases, packaged));
+            ResourceManager copying = new ResourceManager(new ResourceOptions(releases), new ContentStorage(releases, packaged));
             string other = Path.Combine(releases, "startup");
             ContentStorage storage = new ContentStorage(other, packaged);
-            ResourceModule starting = new ResourceModule(new ResourceOptions(other), storage);
+            ResourceManager starting = new ResourceManager(new ResourceOptions(other), storage);
             UniTask heldEnd = default;
             UniTask loadingEnd = default;
             UniTask copyingEnd = default;

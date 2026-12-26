@@ -59,10 +59,10 @@ namespace Blanketmen.Hypnos.Tests.Resource
 
         private async UniTask CheckStartupAsync(string expected)
         {
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), OpenStorage());
-            ResourceResult result = await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), OpenStorage());
+            ResourceResult result = await manager.StartAsync();
             Assert.IsTrue(result.IsSuccess);
-            Assert.AreEqual(expected, module.CurrentVersionId);
+            Assert.AreEqual(expected, manager.CurrentVersionId);
             Assert.AreEqual(0, source.Calls);
         }
 
@@ -102,9 +102,9 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(10000)]
         public IEnumerator StartupWithoutAnyLocalVersionSucceedsWithoutASource() => UniTask.ToCoroutine(async () =>
         {
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory), OpenStorage());
-            Assert.IsTrue((await module.StartAsync()).IsSuccess);
-            Assert.IsNull(module.CurrentVersionId);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory), OpenStorage());
+            Assert.IsTrue((await manager.StartAsync()).IsSuccess);
+            Assert.IsNull(manager.CurrentVersionId);
         });
 
         [UnityTest, Timeout(10000)]
@@ -159,14 +159,14 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(10000)]
         public IEnumerator LoadsWaitForStartupBeforeReportingNoCurrentVersion() => UniTask.ToCoroutine(async () =>
         {
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), OpenStorage());
-            UniTask<ResourceResult<IRawFileHandle>> raw = module.LoadRawFileAsync("Data/a.bin");
-            UniTask<ResourceResult<ISceneHandle>> scene = module.LoadSceneAsync("Scenes/main.unity");
-            UniTask<ResourceResult<IAssetHandle<UnityEngine.GameObject>>> asset = module.LoadAssetAsync<UnityEngine.GameObject>("UI/a.prefab");
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), OpenStorage());
+            UniTask<ResourceResult<IRawFileHandle>> raw = manager.LoadRawFileAsync("Data/a.bin");
+            UniTask<ResourceResult<ISceneHandle>> scene = manager.LoadSceneAsync("Scenes/main.unity");
+            UniTask<ResourceResult<IAssetHandle<UnityEngine.GameObject>>> asset = manager.LoadAssetAsync<UnityEngine.GameObject>("UI/a.prefab");
             Assert.AreEqual(UniTaskStatus.Pending, raw.Status);
             Assert.AreEqual(UniTaskStatus.Pending, scene.Status);
             Assert.AreEqual(UniTaskStatus.Pending, asset.Status);
-            Assert.IsTrue((await module.StartAsync()).IsSuccess);
+            Assert.IsTrue((await manager.StartAsync()).IsSuccess);
             Assert.AreEqual(ResourceFailure.NoCurrentVersion, (await raw).Failure);
             Assert.AreEqual(ResourceFailure.NoCurrentVersion, (await scene).Failure);
             Assert.AreEqual(ResourceFailure.NoCurrentVersion, (await asset).Failure);
@@ -178,9 +178,9 @@ namespace Blanketmen.Hypnos.Tests.Resource
         {
             File.WriteAllBytes(Path.Combine(installerDirectory, InstallerLayout.ManifestName),
                 BitConverter.GetBytes(ContentManifest.FormatVersion + 1));
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), OpenStorage());
-            Assert.AreEqual(ResourceFailure.UnsupportedManifestFormat, (await module.StartAsync()).Failure);
-            Assert.IsNull(module.CurrentVersionId);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), OpenStorage());
+            Assert.AreEqual(ResourceFailure.UnsupportedManifestFormat, (await manager.StartAsync()).Failure);
+            Assert.IsNull(manager.CurrentVersionId);
             Assert.AreEqual(0, source.Calls);
         });
     }

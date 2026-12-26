@@ -68,18 +68,18 @@ namespace Blanketmen.Hypnos.Tests.Resource
 
                 File.WriteAllBytes(path, data);
                 ContentStorage repaired = new ContentStorage(directory, installer);
-                ResourceModule module = new ResourceModule(new ResourceOptions(directory), repaired);
-                Assert.IsTrue((await module.StartAsync()).IsSuccess);
+                ResourceManager manager = new ResourceManager(new ResourceOptions(directory), repaired);
+                Assert.IsTrue((await manager.StartAsync()).IsSuccess);
                 try
                 {
                     Assert.IsTrue(repaired.IsLocal(hash));
-                    IRawFileHandle handle = (await module.LoadRawFileAsync("Data/a.bin")).Value;
+                    IRawFileHandle handle = (await manager.LoadRawFileAsync("Data/a.bin")).Value;
                     CollectionAssert.AreEqual(data, File.ReadAllBytes(handle.Path));
                     handle.Release();
                 }
                 finally
                 {
-                    await module.EndAsync();
+                    await manager.EndAsync();
                 }
             }
             finally
@@ -95,9 +95,9 @@ namespace Blanketmen.Hypnos.Tests.Resource
             try
             {
                 ContentStorage storage = new ContentStorage(directory, new PackagedInstallerContent(new Uri(directory).AbsoluteUri));
-                ResourceModule module = new ResourceModule(new ResourceOptions(directory), storage);
-                Assert.IsTrue((await module.StartAsync()).IsSuccess);
-                Assert.IsNull(module.CurrentVersionId);
+                ResourceManager manager = new ResourceManager(new ResourceOptions(directory), storage);
+                Assert.IsTrue((await manager.StartAsync()).IsSuccess);
+                Assert.IsNull(manager.CurrentVersionId);
             }
             finally
             {

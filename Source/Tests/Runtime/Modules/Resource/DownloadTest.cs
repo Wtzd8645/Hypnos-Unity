@@ -36,26 +36,26 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 new[] { new ManifestEntry("Map/a.asset", ContentKind.Asset, tagged.Hash, "a"),
                     new ManifestEntry("Map/b.asset", ContentKind.Asset, explicitFile.Hash, "b") }));
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver, published[name], offset));
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), storage);
+            await manager.StartAsync();
             foreach (DownloadScope invalid in new[] { new DownloadScope(new[] { "Map/missing" }, new[] { "map" }),
                 new DownloadScope(new[] { "Map/b.asset" }, new[] { "absent" }) })
             {
-                Assert.AreEqual(ResourceFailure.ContentNotFound, module.GetRequiredBytes(version, invalid).Failure);
-                Assert.AreEqual(ResourceFailure.ContentNotFound, (await module.DownloadAsync(version, invalid)).Failure);
+                Assert.AreEqual(ResourceFailure.ContentNotFound, manager.GetRequiredBytes(version, invalid).Failure);
+                Assert.AreEqual(ResourceFailure.ContentNotFound, (await manager.DownloadAsync(version, invalid)).Failure);
                 Assert.IsEmpty(source.calls);
             }
             DownloadScope scope = new DownloadScope(new[] { "Map/b.asset" }, new[] { "map" });
-            Assert.AreEqual(8, module.GetRequiredBytes(version, scope).Value);
-            Assert.IsTrue((await module.DownloadAsync(version, scope)).IsSuccess);
+            Assert.AreEqual(8, manager.GetRequiredBytes(version, scope).Value);
+            Assert.IsTrue((await manager.DownloadAsync(version, scope)).IsSuccess);
             string[] expected = { tagged.Hash, explicitFile.Hash, middle.Hash, shared.Hash };
             CollectionAssert.AreEquivalent(expected, source.calls.Select(call => call.name));
             foreach (string hash in expected)
             {
                 CollectionAssert.AreEqual(published[hash], File.ReadAllBytes(storage.GetLocation(hash)));
             }
-            Assert.IsNull(module.CurrentVersionId);
-            Assert.AreEqual(0, module.GetRequiredBytes(version, scope).Value);
+            Assert.IsNull(manager.CurrentVersionId);
+            Assert.AreEqual(0, manager.GetRequiredBytes(version, scope).Value);
         });
 
         [UnityTest, Timeout(10000)]
@@ -65,8 +65,8 @@ namespace Blanketmen.Hypnos.Tests.Resource
             string hash = ContentHash.Compute(data);
             string version = Save(RawManifest(data));
             ResourceOptions options = new ResourceOptions(directory, source, retryCount: 1);
-            ResourceModule module = new ResourceModule(options, storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(options, storage);
+            await manager.StartAsync();
             source.respond = (name, offset, receiver, token) =>
             {
                 if (source.calls.Count >= 4)
@@ -78,18 +78,18 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 return UniTask.FromResult(source.calls.Count == 1
                     ? ContentSourceResult.TemporaryFailure : ContentSourceResult.Completed);
             };
-            Assert.AreEqual(ResourceFailure.DownloadFailed, (await module.DownloadAsync(version, SingleFile)).Failure);
+            Assert.AreEqual(ResourceFailure.DownloadFailed, (await manager.DownloadAsync(version, SingleFile)).Failure);
             Assert.IsFalse(storage.IsLocal(hash));
-            Assert.AreEqual(3, module.GetRequiredBytes(version, SingleFile).Value);
+            Assert.AreEqual(3, manager.GetRequiredBytes(version, SingleFile).Value);
             string copy = CopyStorage();
-            ResourceModule restarted = new ResourceModule(new ResourceOptions(copy, source, retryCount: 1),
+            ResourceManager restarted = new ResourceManager(new ResourceOptions(copy, source, retryCount: 1),
                 new ContentStorage(copy, new FileInstallerContent(Path.Combine(copy, "installer"))));
             await restarted.StartAsync();
             Assert.AreEqual(3, restarted.GetRequiredBytes(version, SingleFile).Value);
             Assert.IsTrue((await restarted.DownloadAsync(version, SingleFile)).IsSuccess);
             CollectionAssert.AreEqual(new long[] { 0, 1, 2, 3 }, source.calls.Select(call => call.offset));
             CollectionAssert.AreEqual(data, File.ReadAllBytes(Path.Combine(copy, "Hypnos.Resource", "completed", hash)));
-            Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
             Assert.AreEqual((hash, 2L), source.calls.Last());
             CollectionAssert.AreEqual(data, File.ReadAllBytes(storage.GetLocation(hash)));
         });
@@ -100,8 +100,8 @@ namespace Blanketmen.Hypnos.Tests.Resource
             byte[] bytes = { 4, 5, 6 };
             string version = Save(RawManifest(bytes));
             string hash = ContentHash.Compute(bytes);
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 1), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 1), storage);
+            await manager.StartAsync();
             source.respond = (name, offset, receiver, token) =>
             {
                 if (source.calls.Count == 1)
@@ -115,13 +115,13 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 }
                 return UniTask.FromResult(Send(receiver, bytes));
             };
-            Assert.AreEqual(ResourceFailure.DownloadFailed, (await module.DownloadAsync(version, SingleFile)).Failure);
-            Assert.AreEqual(3, module.GetRequiredBytes(version, SingleFile).Value);
+            Assert.AreEqual(ResourceFailure.DownloadFailed, (await manager.DownloadAsync(version, SingleFile)).Failure);
+            Assert.AreEqual(3, manager.GetRequiredBytes(version, SingleFile).Value);
             using (Stream stream = storage.OpenPartial(hash, 0))
             {
                 stream.WriteByte(1);
             }
-            Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
             CollectionAssert.AreEqual(new long[] { 0, 1, 1, 0 }, source.calls.Select(call => call.offset));
             CollectionAssert.AreEqual(bytes, File.ReadAllBytes(storage.GetLocation(hash)));
         });
@@ -132,8 +132,8 @@ namespace Blanketmen.Hypnos.Tests.Resource
             byte[] bytes = { 7, 8 };
             string version = Save(RawManifest(bytes));
             string hash = ContentHash.Compute(bytes);
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 1), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 1), storage);
+            await manager.StartAsync();
             void Seed(params byte[] partial)
             {
                 using Stream stream = storage.OpenPartial(hash, 0);
@@ -143,13 +143,13 @@ namespace Blanketmen.Hypnos.Tests.Resource
             Seed(1, 2, 3);
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver,
                 source.calls.Count == 1 ? new byte[] { 1, 2, 3 } : new byte[] { 1, 2 }));
-            Assert.AreEqual(2, module.GetRequiredBytes(version, SingleFile).Value);
-            Assert.AreEqual(ResourceFailure.FileDamaged, (await module.DownloadAsync(version, SingleFile)).Failure);
+            Assert.AreEqual(2, manager.GetRequiredBytes(version, SingleFile).Value);
+            Assert.AreEqual(ResourceFailure.FileDamaged, (await manager.DownloadAsync(version, SingleFile)).Failure);
             CollectionAssert.AreEqual(new long[] { 0, 0 }, source.calls.Select(call => call.offset));
             Assert.IsFalse(storage.IsLocal(hash));
-            Assert.AreEqual(2, module.GetRequiredBytes(version, SingleFile).Value);
+            Assert.AreEqual(2, manager.GetRequiredBytes(version, SingleFile).Value);
             Seed(bytes);
-            Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
             Assert.AreEqual(2, source.calls.Count);
             CollectionAssert.AreEqual(bytes, File.ReadAllBytes(storage.GetLocation(hash)));
 
@@ -157,7 +157,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             source.calls.Clear();
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver,
                 source.calls.Count == 1 ? new byte[] { 0, 0 } : corrected, offset));
-            Assert.IsTrue((await module.DownloadAsync(Save(RawManifest(corrected)), SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(Save(RawManifest(corrected)), SingleFile)).IsSuccess);
             CollectionAssert.AreEqual(new long[] { 0, 0 }, source.calls.Select(call => call.offset));
             CollectionAssert.AreEqual(corrected, File.ReadAllBytes(storage.GetLocation(ContentHash.Compute(corrected))));
         });
@@ -168,8 +168,8 @@ namespace Blanketmen.Hypnos.Tests.Resource
             byte[] data = { 3, 4, 5 };
             string version = Save(RawManifest(data));
             string hash = ContentHash.Compute(data);
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 2), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 2), storage);
+            await manager.StartAsync();
             using (Stream stream = storage.OpenPartial(hash, 0))
             {
                 stream.WriteByte(data[0]);
@@ -193,13 +193,13 @@ namespace Blanketmen.Hypnos.Tests.Resource
             };
             for (int i = 1; i <= 3; i++)
             {
-                Exception error = await CaptureAsync(module.DownloadAsync(version, SingleFile));
+                Exception error = await CaptureAsync(manager.DownloadAsync(version, SingleFile));
                 StringAssert.Contains(hash, error.Message);
                 Assert.AreEqual(i, source.calls.Count);
-                Assert.AreEqual(2, module.GetRequiredBytes(version, SingleFile).Value);
+                Assert.AreEqual(2, manager.GetRequiredBytes(version, SingleFile).Value);
                 CollectionAssert.AreEqual(new byte[] { 3 }, File.ReadAllBytes(Path.Combine(directory, "Hypnos.Resource", "partial", hash)));
             }
-            Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
         });
 
         [UnityTest, Timeout(10000)]
@@ -208,8 +208,8 @@ namespace Blanketmen.Hypnos.Tests.Resource
             byte[] data = { 3, 4, 5, 6 };
             string hash = ContentHash.Compute(data);
             string version = Save(RawManifest(data));
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 2), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 2), storage);
+            await manager.StartAsync();
             using (Stream stream = storage.OpenPartial(hash, 0))
             {
                 stream.WriteByte(9);
@@ -233,12 +233,12 @@ namespace Blanketmen.Hypnos.Tests.Resource
 
             for (int i = 1; i <= 2; i++)
             {
-                Exception error = await CaptureAsync(module.DownloadAsync(version, SingleFile));
+                Exception error = await CaptureAsync(manager.DownloadAsync(version, SingleFile));
                 StringAssert.Contains(hash, error.Message);
                 Assert.AreEqual(i, source.calls.Count);
-                Assert.AreEqual(3 - i, module.GetRequiredBytes(version, SingleFile).Value);
+                Assert.AreEqual(3 - i, manager.GetRequiredBytes(version, SingleFile).Value);
             }
-            Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
             CollectionAssert.AreEqual(new long[] { 1, 2, 3 }, source.calls.Select(call => call.offset));
             CollectionAssert.AreEqual(data, File.ReadAllBytes(storage.GetLocation(hash)));
         });
@@ -260,24 +260,24 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 closeError = new IOException("Close failed", 112)
             };
             ResourceOptions options = new ResourceOptions(directory, source, retryCount: 2);
-            ResourceModule module = new ResourceModule(options, OpenStorage(failing));
+            ResourceManager manager = new ResourceManager(options, OpenStorage(failing));
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver, data, offset));
             try
             {
-                await module.StartAsync();
-                Assert.AreEqual(ResourceFailure.InsufficientSpace, (await module.DownloadAsync(version, SingleFile)).Failure);
-                Assert.AreEqual(version, module.CurrentVersionId);
-                Assert.AreEqual(2, module.GetRequiredBytes(version, SingleFile).Value);
+                await manager.StartAsync();
+                Assert.AreEqual(ResourceFailure.InsufficientSpace, (await manager.DownloadAsync(version, SingleFile)).Failure);
+                Assert.AreEqual(version, manager.CurrentVersionId);
+                Assert.AreEqual(2, manager.GetRequiredBytes(version, SingleFile).Value);
                 Assert.AreEqual(1, source.calls.Count);
                 failing.writeError = null;
                 failing.closeError = null;
-                Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
+                Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
                 CollectionAssert.AreEqual(new[] { (hash, 1L), (hash, 1L) }, source.calls);
                 CollectionAssert.AreEqual(data, File.ReadAllBytes(storage.GetLocation(hash)));
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 
@@ -292,12 +292,12 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 closeError = new IOException("Disk full", 112)
             };
             ResourceOptions options = new ResourceOptions(directory, source, retryCount: 2);
-            ResourceModule module = new ResourceModule(options, OpenStorage(failing));
+            ResourceManager manager = new ResourceManager(options, OpenStorage(failing));
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver, data));
             try
             {
-                await module.StartAsync();
-                Exception failure = await CaptureAsync(module.DownloadAsync(version, SingleFile));
+                await manager.StartAsync();
+                Exception failure = await CaptureAsync(manager.DownloadAsync(version, SingleFile));
                 StringAssert.Contains(ContentHash.Compute(data), failure.Message);
                 CollectionAssert.AreEquivalent(new[] { failing.writeError, failing.closeError },
                     ((AggregateException)failure).Flatten().InnerExceptions);
@@ -305,7 +305,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 
@@ -316,14 +316,14 @@ namespace Blanketmen.Hypnos.Tests.Resource
             string version = Save(RawManifest(data));
             ResourceOptions options = new ResourceOptions(directory, source, retryCount: 2);
             ControlledFiles failing = new ControlledFiles { writeError = new IOException("Disk full", 112) };
-            ResourceModule module = new ResourceModule(options, OpenStorage(failing));
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(options, OpenStorage(failing));
+            await manager.StartAsync();
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver, data));
-            Assert.AreEqual(ResourceFailure.InsufficientSpace, (await module.DownloadAsync(version, SingleFile)).Failure);
+            Assert.AreEqual(ResourceFailure.InsufficientSpace, (await manager.DownloadAsync(version, SingleFile)).Failure);
             Assert.AreEqual(1, source.calls.Count);
             Assert.AreNotEqual(Thread.CurrentThread.ManagedThreadId, failing.writeThread);
             failing.writeError = new InvalidOperationException("Unexpected write failure");
-            Exception failure = await CaptureAsync(module.DownloadAsync(version, SingleFile));
+            Exception failure = await CaptureAsync(manager.DownloadAsync(version, SingleFile));
             StringAssert.Contains(ContentHash.Compute(data), failure.Message);
             Assert.AreSame(failing.writeError, failure.InnerException);
             Assert.AreEqual(2, source.calls.Count);
@@ -365,12 +365,12 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 return Send(receiver, data, offset);
             };
             storage = OpenStorage(files);
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), storage);
+            await manager.StartAsync();
             List<long> resumed = new List<long>();
             List<long> shared = new List<long>();
-            UniTask<ResourceResult> first = module.DownloadAsync(version, SingleFile, progress: p => resumed.Add(p.CompletedBytes));
-            UniTask<ResourceResult> second = module.DownloadAsync(version, SingleFile, progress: p => shared.Add(p.CompletedBytes));
+            UniTask<ResourceResult> first = manager.DownloadAsync(version, SingleFile, progress: p => resumed.Add(p.CompletedBytes));
+            UniTask<ResourceResult> second = manager.DownloadAsync(version, SingleFile, progress: p => shared.Add(p.CompletedBytes));
             UniTask<(ResourceResult, ResourceResult)> downloads = UniTask.WhenAll(first, second);
             deliver.TrySetResult();
             (ResourceResult first, ResourceResult second) results;
@@ -379,14 +379,14 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 await UniTask.WaitUntil(() => verifying.IsSet && resumed.Contains(4) && shared.Contains(4))
                     .Timeout(TimeSpan.FromSeconds(3));
                 Assert.IsFalse(storage.IsLocal(hash));
-                Assert.AreEqual(0, module.GetRequiredBytes(version, SingleFile).Value);
+                Assert.AreEqual(0, manager.GetRequiredBytes(version, SingleFile).Value);
                 allowMove.Set();
                 await UniTask.WaitUntil(() => storage.IsLocal(hash)).Timeout(TimeSpan.FromSeconds(3));
                 Assert.IsFalse(storage.HasPartial(hash));
                 // Let both requests report while the worker still holds the commit result.
                 await UniTask.NextFrame(PlayerLoopTiming.LastPostLateUpdate);
                 Assert.AreEqual(UniTaskStatus.Pending, downloads.Status);
-                Assert.AreEqual(0, module.GetRequiredBytes(version, SingleFile).Value);
+                Assert.AreEqual(0, manager.GetRequiredBytes(version, SingleFile).Value);
                 Assert.AreEqual(4, resumed.Last(), $"Resumed progress: {string.Join(", ", resumed)}");
                 Assert.AreEqual(4, shared.Last(), $"Shared progress: {string.Join(", ", shared)}");
             }
@@ -400,7 +400,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 }
                 finally
                 {
-                    await module.EndAsync();
+                    await manager.EndAsync();
                 }
             }
             Assert.IsTrue(results.first.IsSuccess);
@@ -423,12 +423,12 @@ namespace Blanketmen.Hypnos.Tests.Resource
             {
                 stream.WriteByte(1);
             }
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 1), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 1), storage);
+            await manager.StartAsync();
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver, bytes));
-            Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
-            Assert.AreEqual(0, module.GetRequiredBytes(other, SingleFile).Value);
-            Assert.IsTrue((await module.DownloadAsync(other, SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
+            Assert.AreEqual(0, manager.GetRequiredBytes(other, SingleFile).Value);
+            Assert.IsTrue((await manager.DownloadAsync(other, SingleFile)).IsSuccess);
             CollectionAssert.AreEqual(new long[] { 1 }, source.calls.Select(call => call.offset));
             CollectionAssert.AreEqual(bytes, File.ReadAllBytes(storage.GetLocation(hash)));
         });
@@ -439,13 +439,13 @@ namespace Blanketmen.Hypnos.Tests.Resource
             byte[] data = Array.Empty<byte>();
             string hash = ContentHash.Compute(data);
             string version = Save(RawManifest(data));
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), storage);
+            await manager.StartAsync();
             source.respond = (name, offset, receiver, token) => UniTask.FromResult(Send(receiver, data));
             using (storage.OpenPartial(hash, 0))
             {
             }
-            Assert.IsTrue((await module.DownloadAsync(version, SingleFile)).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(version, SingleFile)).IsSuccess);
             Assert.IsEmpty(source.calls);
             Assert.IsTrue(storage.IsLocal(hash));
         });
@@ -464,12 +464,12 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 }
                 return UniTask.FromResult(ContentSourceResult.TemporaryFailure);
             };
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source, retryCount: 2), storage);
-            await module.StartAsync();
-            Assert.AreEqual(ResourceFailure.DownloadFailed, (await module.DownloadAsync(target, SingleFile)).Failure);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source, retryCount: 2), storage);
+            await manager.StartAsync();
+            Assert.AreEqual(ResourceFailure.DownloadFailed, (await manager.DownloadAsync(target, SingleFile)).Failure);
             CollectionAssert.AreEqual(new long[] { 0, 1, 1 }, source.calls.Select(call => call.offset));
-            Assert.AreEqual(original, module.CurrentVersionId);
-            Assert.AreEqual(1, module.GetRequiredBytes(target, SingleFile).Value);
+            Assert.AreEqual(original, manager.CurrentVersionId);
+            Assert.AreEqual(1, manager.GetRequiredBytes(target, SingleFile).Value);
         });
     }
 }

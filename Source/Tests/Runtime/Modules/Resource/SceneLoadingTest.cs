@@ -19,12 +19,12 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator AdditiveInstancesReleaseIndependentlyAndRemainHeldUntilUnloadCompletes() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             Scene active = SceneManager.GetActiveScene();
             int original = SceneManager.sceneCount;
             AssetBundle[] baseline = GetOpenBundles();
-            UniTask<ResourceResult<ISceneHandle>> first = module.LoadSceneAsync(Map);
-            UniTask<ResourceResult<ISceneHandle>> second = module.LoadSceneAsync(Map);
+            UniTask<ResourceResult<ISceneHandle>> first = manager.LoadSceneAsync(Map);
+            UniTask<ResourceResult<ISceneHandle>> second = manager.LoadSceneAsync(Map);
             ISceneHandle a = (await first).Value;
             ISceneHandle b = (await second).Value;
             Scene one = a.Scene;
@@ -41,7 +41,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             UniTask repeated = a.ReleaseAsync();
             Assert.Throws<ObjectDisposedException>(() => _ = a.Scene);
             Assert.AreEqual(UniTaskStatus.Pending, repeated.Status);
-            CollectionAssert.AreEqual(new[] { Map }, (await module.ActivateAsync(target)).HeldAssetIds);
+            CollectionAssert.AreEqual(new[] { Map }, (await manager.ActivateAsync(target)).HeldAssetIds);
             Assert.IsTrue(GetOpenBundles().Except(baseline).Any(bundle => bundle.isStreamedSceneAssetBundle));
             await unloading;
             await repeated;
@@ -49,27 +49,27 @@ namespace Blanketmen.Hypnos.Tests.Resource
             Assert.IsFalse(one.isLoaded);
             Assert.AreEqual(original, SceneManager.sceneCount);
             Assert.AreEqual(active, SceneManager.GetActiveScene());
-            Assert.IsTrue((await module.ActivateAsync(target)).IsSuccess);
+            Assert.IsTrue((await manager.ActivateAsync(target)).IsSuccess);
             CollectionAssert.AreEquivalent(baseline, GetOpenBundles());
         });
 
         [UnityTest, Timeout(15000)]
         public IEnumerator CanceledAndHeldScenesAreGoneWhenTheModuleEnds() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             int original = SceneManager.sceneCount;
             Scene active = SceneManager.GetActiveScene();
             AssetBundle[] baseline = GetOpenBundles();
-            ISceneHandle held = (await module.LoadSceneAsync(Map)).Value;
+            ISceneHandle held = (await manager.LoadSceneAsync(Map)).Value;
             using CancellationTokenSource cancel = new CancellationTokenSource();
-            UniTask<ResourceResult<ISceneHandle>> pending = module.LoadSceneAsync(Map, cancel.Token);
+            UniTask<ResourceResult<ISceneHandle>> pending = manager.LoadSceneAsync(Map, cancel.Token);
             Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
             cancel.Cancel();
             ResourceResult<ISceneHandle> result = await pending;
             Assert.AreEqual(ResourceFailure.Canceled, result.Failure);
             Assert.IsNull(result.Value);
             Assert.IsTrue(held.Scene.isLoaded);
-            await module.EndAsync();
+            await manager.EndAsync();
             Assert.Throws<ObjectDisposedException>(() => _ = held.Scene);
             await held.ReleaseAsync();
             Assert.AreEqual(original, SceneManager.sceneCount);
@@ -80,7 +80,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator CancellationDuringSceneActivationUnloadsTheInstanceBeforeChangingVersions() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             Scene active = SceneManager.GetActiveScene();
             int original = SceneManager.sceneCount;
             AssetBundle[] baseline = GetOpenBundles();
@@ -88,7 +88,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             SceneManager.sceneLoaded += OnSceneLoaded;
             try
             {
-                Assert.AreEqual(ResourceFailure.Canceled, (await module.LoadSceneAsync(Map, cancel.Token)).Failure);
+                Assert.AreEqual(ResourceFailure.Canceled, (await manager.LoadSceneAsync(Map, cancel.Token)).Failure);
             }
             finally
             {
@@ -96,7 +96,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             }
             await UniTask.WaitUntil(() => SceneManager.sceneCount == original && !GetOpenBundles().Except(baseline).Any());
             Assert.AreEqual(active, SceneManager.GetActiveScene());
-            Assert.IsTrue((await module.ActivateAsync(Save(RawManifest(1)))).IsSuccess);
+            Assert.IsTrue((await manager.ActivateAsync(Save(RawManifest(1)))).IsSuccess);
 
             void OnSceneLoaded(Scene scene, LoadSceneMode mode)
             {

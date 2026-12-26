@@ -74,16 +74,16 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator ANewRequestDuringFinalReleaseOpensOnlyAfterThePreviousBundleIsGone() => Run(async () =>
         {
-            await module.EndAsync();
+            await manager.EndAsync();
             Header header = new Header();
-            module = new ResourceModule(new ResourceOptions(directory, protections: new[] { header }), storage);
-            await module.StartAsync();
-            IAssetHandle<GameObject> first = (await module.LoadAssetAsync<GameObject>(Protected)).Value;
+            manager = new ResourceManager(new ResourceOptions(directory, protections: new[] { header }), storage);
+            await manager.StartAsync();
+            IAssetHandle<GameObject> first = (await manager.LoadAssetAsync<GameObject>(Protected)).Value;
             UniTask<ResourceResult<IAssetHandle<GameObject>>> next = default;
             header.onRelease = () =>
             {
                 header.onRelease = null;
-                next = module.LoadAssetAsync<GameObject>(Protected);
+                next = manager.LoadAssetAsync<GameObject>(Protected);
             };
             first.Release();
             IAssetHandle<GameObject> second = (await next).Value;
@@ -106,16 +106,16 @@ namespace Blanketmen.Hypnos.Tests.Resource
             {
                 File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileListName), Array.Empty<byte>());
             }
-            await module.StartAsync();
-            string version = module.CurrentVersionId;
+            await manager.StartAsync();
+            string version = manager.CurrentVersionId;
             DownloadScope scope = new DownloadScope(new[] { assetId });
             string hash = storage.BuiltInManifest.Entries[assetId].FileHash;
             ContentFile file = storage.BuiltInManifest.Files[hash];
             if (!isBuiltIn)
             {
-                Assert.IsTrue((await module.DownloadAsync(version, scope)).IsSuccess);
+                Assert.IsTrue((await manager.DownloadAsync(version, scope)).IsSuccess);
             }
-            IAssetHandle<GameObject> first = (await module.LoadAssetAsync<GameObject>(assetId)).Value;
+            IAssetHandle<GameObject> first = (await manager.LoadAssetAsync<GameObject>(assetId)).Value;
             CheckReferences(first.Asset);
             first.Release();
             AssetBundle[] baseline = GetOpenBundles();
@@ -123,13 +123,13 @@ namespace Blanketmen.Hypnos.Tests.Resource
             {
                 if (isBuiltIn && damage != "truncate")
                 {
-                    await module.EndAsync();
+                    await manager.EndAsync();
                     string original = Path.Combine(Output, "release", hash);
                     File.Copy(original, Path.Combine(installer, InstallerLayout.FileName(hash)), true);
                     string directoryForRepair = Path.Combine(directory, damage);
                     storage = new ContentStorage(directoryForRepair, new FileInstallerContent(installer));
-                    module = new ResourceModule(new ResourceOptions(directoryForRepair, source), storage);
-                    await module.StartAsync();
+                    manager = new ResourceManager(new ResourceOptions(directoryForRepair, source), storage);
+                    await manager.StartAsync();
                 }
                 string path = storage.GetLocation(hash);
                 byte[] bytes = File.ReadAllBytes(path);
@@ -156,18 +156,18 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 {
                     // Unity emits platform-specific errors for intentionally invalid bundle data.
                     LogAssert.ignoreFailingMessages = true;
-                    Assert.AreEqual(ResourceFailure.FileDamaged, (await module.LoadAssetAsync<GameObject>(assetId)).Failure, damage);
+                    Assert.AreEqual(ResourceFailure.FileDamaged, (await manager.LoadAssetAsync<GameObject>(assetId)).Failure, damage);
                 }
                 finally
                 {
                     LogAssert.ignoreFailingMessages = previous;
                 }
-                Assert.AreEqual(ResourceFailure.NotDownloaded, (await module.LoadAssetAsync<GameObject>(assetId)).Failure);
+                Assert.AreEqual(ResourceFailure.NotDownloaded, (await manager.LoadAssetAsync<GameObject>(assetId)).Failure);
                 Assert.AreEqual(calls, source.calls.Count);
-                Assert.AreEqual(file.Size, module.GetRequiredBytes(version, scope).Value);
+                Assert.AreEqual(file.Size, manager.GetRequiredBytes(version, scope).Value);
                 CollectionAssert.AreEquivalent(baseline, GetOpenBundles());
-                Assert.IsTrue((await module.DownloadAsync(version, scope)).IsSuccess);
-                IAssetHandle<GameObject> repaired = (await module.LoadAssetAsync<GameObject>(assetId)).Value;
+                Assert.IsTrue((await manager.DownloadAsync(version, scope)).IsSuccess);
+                IAssetHandle<GameObject> repaired = (await manager.LoadAssetAsync<GameObject>(assetId)).Value;
                 CheckReferences(repaired.Asset);
                 repaired.Release();
             }
@@ -176,9 +176,9 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(30000)]
         public IEnumerator ProtectedBundlesUseTheManifestCrcAndReleaseRetainedResourcesAfterUnload() => Run(async () =>
         {
-            await module.EndAsync();
+            await manager.EndAsync();
             Header header = new Header();
-            module = new ResourceModule(new ResourceOptions(directory, source, protections: new[] { header }), storage);
+            manager = new ResourceManager(new ResourceOptions(directory, source, protections: new[] { header }), storage);
             await CheckDamageAsync(Protected, false);
             string hash = storage.BuiltInManifest.Entries[Protected].FileHash;
             Assert.AreEqual(storage.BuiltInManifest.Files[hash].Crc, header.crc);
@@ -189,28 +189,28 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator MissingProtectionAndFailedOpenOfIntactBytesNameTheInputsAndKeepTheFile() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             string hash = storage.BuiltInManifest.Entries[Protected].FileHash;
             Exception missing = await OpenFailureAsync();
             StringAssert.Contains("header", missing.Message);
             StringAssert.Contains(Protected, missing.Message);
-            await module.EndAsync();
+            await manager.EndAsync();
 
             Header header = new Header { shouldReject = true };
-            module = new ResourceModule(new ResourceOptions(directory, protections: new[] { header }), storage);
-            await module.StartAsync();
+            manager = new ResourceManager(new ResourceOptions(directory, protections: new[] { header }), storage);
+            await manager.StartAsync();
             Exception unexpected = await OpenFailureAsync();
             StringAssert.Contains(hash, unexpected.Message);
             StringAssert.Contains(Protected, unexpected.Message);
             header.shouldReject = false;
-            CheckReferences((await module.LoadAssetAsync<GameObject>(Protected)).Value.Asset);
+            CheckReferences((await manager.LoadAssetAsync<GameObject>(Protected)).Value.Asset);
         });
 
         private async UniTask<Exception> OpenFailureAsync()
         {
             try
             {
-                await module.LoadAssetAsync<GameObject>(Protected);
+                await manager.LoadAssetAsync<GameObject>(Protected);
             }
             catch (InvalidOperationException error)
             {
@@ -222,23 +222,23 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator ShutdownReleasesProtectionWhenUnityHasAlreadyDestroyedTheBundle() => UniTask.ToCoroutine(async () =>
         {
-            await module.EndAsync();
+            await manager.EndAsync();
             Header header = new Header();
-            module = new ResourceModule(new ResourceOptions(directory, protections: new[] { header }), storage);
+            manager = new ResourceManager(new ResourceOptions(directory, protections: new[] { header }), storage);
             AssetBundle[] baseline = GetOpenBundles();
             UniTask<ResourceResult<IAssetHandle<GameObject>>> pending = default;
             try
             {
-                await module.StartAsync();
-                CheckReferences((await module.LoadAssetAsync<GameObject>(Protected)).Value.Asset);
-                pending = module.LoadAssetAsync<GameObject>(Second);
+                await manager.StartAsync();
+                CheckReferences((await manager.LoadAssetAsync<GameObject>(Protected)).Value.Asset);
+                pending = manager.LoadAssetAsync<GameObject>(Second);
                 Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
                 header.lastBundle.Unload(true);
                 Assert.IsTrue(header.lastBundle == null);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
             Assert.AreEqual(ResourceFailure.Canceled, (await pending).Failure);
             Assert.AreEqual(1, header.released);
@@ -248,25 +248,25 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator ReleaseFailureDoesNotPreventShutdownOfOtherBundlesOrScenes() => UniTask.ToCoroutine(async () =>
         {
-            await module.EndAsync();
+            await manager.EndAsync();
             Header header = new Header();
-            module = new ResourceModule(new ResourceOptions(directory, protections: new[] { header }), storage);
+            manager = new ResourceManager(new ResourceOptions(directory, protections: new[] { header }), storage);
             AssetBundle[] baseline = GetOpenBundles();
             UnityEngine.SceneManagement.Scene instance = default;
             AggregateException failure = null;
             try
             {
-                await module.StartAsync();
-                CheckReferences((await module.LoadAssetAsync<GameObject>(Protected)).Value.Asset);
-                CheckReferences((await module.LoadAssetAsync<GameObject>(Second)).Value.Asset);
-                instance = (await module.LoadSceneAsync(Map)).Value.Scene;
+                await manager.StartAsync();
+                CheckReferences((await manager.LoadAssetAsync<GameObject>(Protected)).Value.Asset);
+                CheckReferences((await manager.LoadAssetAsync<GameObject>(Second)).Value.Asset);
+                instance = (await manager.LoadSceneAsync(Map)).Value.Scene;
                 header.releaseError = new IOException("Release failed.");
             }
             finally
             {
                 try
                 {
-                    await module.EndAsync();
+                    await manager.EndAsync();
                 }
                 catch (AggregateException error)
                 {

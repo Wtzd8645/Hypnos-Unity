@@ -126,26 +126,26 @@ namespace Blanketmen.Hypnos.Tests.Resource
                     stream.Write(bytes, 0, bytes.Length);
                 }
             });
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory,
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory,
                 new HttpContentSource(server.Address, TimeSpan.FromSeconds(5)), retryCount: 1));
             try
             {
-                Assert.IsTrue((await module.StartAsync()).IsSuccess);
-                Assert.IsTrue((await module.FetchManifestAsync(version)).IsSuccess);
+                Assert.IsTrue((await manager.StartAsync()).IsSuccess);
+                Assert.IsTrue((await manager.FetchManifestAsync(version)).IsSuccess);
                 Assert.AreEqual("/" + version, server.Requests.First().Path);
                 DownloadScope scope = new DownloadScope(new[] { Raw, Prefab });
-                Assert.AreEqual(ResourceFailure.None, (await module.DownloadAsync(version, scope)).Failure);
+                Assert.AreEqual(ResourceFailure.None, (await manager.DownloadAsync(version, scope)).Failure);
                 CollectionAssert.AreEqual(new[] { null, $"bytes={Prefix}-" },
                     server.Requests.Where(request => request.Path == raw).Select(request => request.Range));
-                Assert.IsTrue((await module.ActivateAsync(version)).IsSuccess);
-                IRawFileHandle file = (await module.LoadRawFileAsync(Raw)).Value;
+                Assert.IsTrue((await manager.ActivateAsync(version)).IsSuccess);
+                IRawFileHandle file = (await manager.LoadRawFileAsync(Raw)).Value;
                 Assert.AreEqual(new string('x', 180003), File.ReadAllText(file.Path));
-                IAssetHandle<UnityEngine.GameObject> prefab = (await module.LoadAssetAsync<UnityEngine.GameObject>(Prefab)).Value;
+                IAssetHandle<UnityEngine.GameObject> prefab = (await manager.LoadAssetAsync<UnityEngine.GameObject>(Prefab)).Value;
                 Assert.IsTrue(prefab.Asset.GetComponent<UnityEngine.MeshRenderer>().sharedMaterial.mainTexture != null);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 

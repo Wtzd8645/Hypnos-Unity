@@ -11,7 +11,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
     [Category("Behavior")]
     public class StorageFailureTest : UpdateTestBase
     {
-        private ResourceModule CreatePackagedModule(byte[] data, ControlledFiles files)
+        private ResourceManager CreatePackagedManager(byte[] data, ControlledFiles files)
         {
             ContentManifest manifest = RawManifest(data);
             string hash = ContentHash.Compute(data);
@@ -20,7 +20,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileListName), InstallerLayout.WriteFileList(new[] { hash }));
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileName(hash)), data);
             storage = new ContentStorage(directory, new PackagedInstallerContent(new Uri(installer).AbsoluteUri), files);
-            return new ResourceModule(new ResourceOptions(directory), storage);
+            return new ResourceManager(new ResourceOptions(directory), storage);
         }
 
         [UnityTest, Timeout(15000)]
@@ -33,24 +33,24 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 writeError = new IOException("Write failed", 28),
                 closeError = new IOException("Close failed", 28)
             };
-            ResourceModule module = CreatePackagedModule(data, files);
+            ResourceManager manager = CreatePackagedManager(data, files);
             try
             {
-                Assert.IsTrue((await module.StartAsync()).IsSuccess);
-                Assert.AreEqual(ResourceFailure.InsufficientSpace, (await module.LoadRawFileAsync(AssetId)).Failure);
-                Assert.AreEqual(version, module.CurrentVersionId);
+                Assert.IsTrue((await manager.StartAsync()).IsSuccess);
+                Assert.AreEqual(ResourceFailure.InsufficientSpace, (await manager.LoadRawFileAsync(AssetId)).Failure);
+                Assert.AreEqual(version, manager.CurrentVersionId);
 
                 files.writeError = null;
                 files.closeError = null;
-                ResourceResult<IRawFileHandle> loaded = await module.LoadRawFileAsync(AssetId);
+                ResourceResult<IRawFileHandle> loaded = await manager.LoadRawFileAsync(AssetId);
                 Assert.IsTrue(loaded.IsSuccess);
                 CollectionAssert.AreEqual(data, File.ReadAllBytes(loaded.Value.Path));
                 loaded.Value.Release();
-                Assert.AreEqual(version, module.CurrentVersionId);
+                Assert.AreEqual(version, manager.CurrentVersionId);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 
@@ -63,18 +63,18 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 writeError = new IOException("Unexpected write failure"),
                 closeError = new IOException("Disk full", 112)
             };
-            ResourceModule module = CreatePackagedModule(data, files);
+            ResourceManager manager = CreatePackagedManager(data, files);
             try
             {
-                await module.StartAsync();
-                Exception failure = await CaptureAsync(module.LoadRawFileAsync(AssetId));
+                await manager.StartAsync();
+                Exception failure = await CaptureAsync(manager.LoadRawFileAsync(AssetId));
                 StringAssert.Contains(ContentHash.Compute(data), failure.Message);
                 CollectionAssert.AreEquivalent(new[] { files.writeError, files.closeError },
                     ((AggregateException)failure.InnerException).Flatten().InnerExceptions);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 
@@ -90,21 +90,21 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 closeError = new IOException("Unexpected close failure")
             };
             storage = OpenStorage(files);
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory), storage);
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory), storage);
             try
             {
-                await module.StartAsync();
-                Exception failure = await CaptureAsync(module.ActivateAsync(target));
+                await manager.StartAsync();
+                Exception failure = await CaptureAsync(manager.ActivateAsync(target));
                 StringAssert.Contains(target, failure.Message);
                 Assert.IsInstanceOf<AggregateException>(failure);
                 CollectionAssert.AreEquivalent(new[] { files.writeError, files.closeError },
                     ((AggregateException)failure).Flatten().InnerExceptions);
                 Assert.AreEqual(original, storage.ReadActivation());
-                Assert.AreEqual(original, module.CurrentVersionId);
+                Assert.AreEqual(original, manager.CurrentVersionId);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
     }

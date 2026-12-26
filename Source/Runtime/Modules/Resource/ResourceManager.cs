@@ -10,7 +10,7 @@ namespace Blanketmen.Hypnos.Resource
     /// Call all operations on the main thread. Start once and await EndAsync before
     /// reusing the storage directory. Asynchronous content operations wait for startup.
     /// </summary>
-    public sealed class ResourceModule
+    public sealed class ResourceManager
     {
         private static (IContentVersions versions, IContentProvider provider) CreateContent(ResourceOptions options, ContentStorage storage)
         {
@@ -53,11 +53,11 @@ namespace Blanketmen.Hypnos.Resource
         /// <summary>Null until content is available. Direct loading starts with a local ID for the discovered asset IDs.</summary>
         public string CurrentVersionId => versions.CurrentVersionId;
 
-        public ResourceModule(ResourceOptions options) : this(options, null)
+        public ResourceManager(ResourceOptions options) : this(options, null)
         {
         }
 
-        internal ResourceModule(ResourceOptions options, ContentStorage storage)
+        internal ResourceManager(ResourceOptions options, ContentStorage storage)
         {
             if (options == null)
             {
@@ -272,7 +272,7 @@ namespace Blanketmen.Hypnos.Resource
         {
             if (ending != null)
             {
-                throw new ObjectDisposedException(nameof(ResourceModule), $"Cannot operate on '{id}' after module end.");
+                throw new ObjectDisposedException(nameof(ResourceManager), $"Cannot operate on '{id}' after module end.");
             }
         }
 

@@ -58,26 +58,26 @@ AudioMixerSnapshotController:
   m_TransitionOverrides: {}
 ";
 
-        private static async UniTask CheckLoads(ResourceModule module, string group)
+        private static async UniTask CheckLoads(ResourceManager manager, string group)
         {
             try
             {
-                Assert.IsTrue((await module.StartAsync()).IsSuccess);
+                Assert.IsTrue((await manager.StartAsync()).IsSuccess);
                 ResourceResult<IAssetHandle<RuntimeAnimatorController>> controller =
-                    await module.LoadAssetAsync<RuntimeAnimatorController>(group + "/Motion.controller");
+                    await manager.LoadAssetAsync<RuntimeAnimatorController>(group + "/Motion.controller");
                 Assert.IsTrue(controller.IsSuccess, controller.Failure.ToString());
                 Assert.IsTrue(controller.Value.Asset != null);
                 controller.Value.Release();
-                ResourceResult<IAssetHandle<AudioMixer>> mixer = await module.LoadAssetAsync<AudioMixer>(group + "/Sound.mixer");
+                ResourceResult<IAssetHandle<AudioMixer>> mixer = await manager.LoadAssetAsync<AudioMixer>(group + "/Sound.mixer");
                 Assert.IsTrue(mixer.IsSuccess, mixer.Failure.ToString());
                 CollectionAssert.IsNotEmpty(mixer.Value.Asset.FindMatchingGroups("Master"));
                 mixer.Value.Release();
                 Assert.AreEqual(ResourceFailure.ContentNotFound,
-                    (await module.LoadAssetAsync<Object>(group + "/Editor.asset")).Failure);
+                    (await manager.LoadAssetAsync<Object>(group + "/Editor.asset")).Failure);
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         }
 
@@ -108,8 +108,8 @@ AudioMixerSnapshotController:
             Assert.IsTrue(builder.TryPrepareInstaller(edition, installer, out string error), error);
             string storage = Path.Combine(releases, "storage");
             FileInstallerContent files = new FileInstallerContent(Path.Combine(installer, InstallerLayout.DirectoryName));
-            await CheckLoads(new ResourceModule(new ResourceOptions(storage), new ContentStorage(storage, files)), name);
-            await CheckLoads(new ResourceModule(new ResourceOptions(storage, editorContent: EditorContent.Direct)), name);
+            await CheckLoads(new ResourceManager(new ResourceOptions(storage), new ContentStorage(storage, files)), name);
+            await CheckLoads(new ResourceManager(new ResourceOptions(storage, editorContent: EditorContent.Direct)), name);
         });
     }
 }

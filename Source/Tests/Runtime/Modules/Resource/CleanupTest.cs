@@ -48,10 +48,10 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 receiver.Write(new byte[] { 5 }, 0, 1);
                 return ContentSourceResult.Completed;
             };
-            ResourceModule module = new ResourceModule(new ResourceOptions(directory, source), storage);
-            await module.StartAsync();
+            ResourceManager manager = new ResourceManager(new ResourceOptions(directory, source), storage);
+            await manager.StartAsync();
             DownloadScope scope = new DownloadScope(new[] { "Data/one.bin", "Data/two.bin" });
-            UniTask<ResourceResult> running = module.DownloadAsync(active, scope);
+            UniTask<ResourceResult> running = manager.DownloadAsync(active, scope);
             string path = storage.GetLocation(locked.Hash);
             bool isWindows = Path.DirectorySeparatorChar == '\\';
             try
@@ -61,9 +61,9 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 {
                     File.SetAttributes(path, FileAttributes.ReadOnly);
                 }
-                ActivationResult result = await module.ActivateAsync(target);
+                ActivationResult result = await manager.ActivateAsync(target);
                 Assert.IsTrue(result.IsSuccess);
-                Assert.AreEqual(target, module.CurrentVersionId);
+                Assert.AreEqual(target, manager.CurrentVersionId);
                 Assert.IsFalse(storage.IsLocal(old.Hash));
                 Assert.AreEqual(ResourceFailure.ManifestNotFound, storage.ReadManifest(previous).Failure);
                 Assert.IsTrue(storage.IsLocal(current.Hash));
@@ -85,10 +85,10 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 release.TrySetResult();
                 Assert.IsTrue((await running).IsSuccess);
             }
-            ActivationResult next = await module.ActivateAsync(Save(RawManifest(6)));
+            ActivationResult next = await manager.ActivateAsync(Save(RawManifest(6)));
             Assert.IsTrue(next.IsSuccess);
             Assert.IsNull(next.CleanupFailure);
-            Assert.AreEqual(ResourceFailure.ManifestNotFound, module.GetRequiredBytes(active, scope).Failure);
+            Assert.AreEqual(ResourceFailure.ManifestNotFound, manager.GetRequiredBytes(active, scope).Failure);
             Assert.IsFalse(File.Exists(path));
             Assert.IsFalse(storage.IsLocal(finished.Hash));
             Assert.IsFalse(storage.IsLocal(downloading.Hash));

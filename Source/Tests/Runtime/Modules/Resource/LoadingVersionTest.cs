@@ -16,7 +16,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator ActivationChecksPendingLoadsAndDependencyChangesAndKeepsUnchangedHandles() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             ContentManifest current = storage.BuiltInManifest;
             ContentFile first = current.Files[current.Entries[First].FileHash];
             Assert.IsNotEmpty(first.Dependencies);
@@ -25,23 +25,23 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 first.Dependencies.Concat(extra.Dependencies).Append(extra.Hash));
             string target = Save(new ContentManifest(current.Files.Values.Select(file => file == first ? changed : file),
                 current.Entries.Values.Where(entry => entry.AssetId != AssetId)));
-            IRawFileHandle raw = (await module.LoadRawFileAsync(AssetId)).Value;
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> load = module.LoadAssetAsync<GameObject>(First);
+            IRawFileHandle raw = (await manager.LoadRawFileAsync(AssetId)).Value;
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> load = manager.LoadAssetAsync<GameObject>(First);
             Assert.AreEqual(UniTaskStatus.Pending, load.Status);
-            ActivationResult blocked = await module.ActivateAsync(target);
+            ActivationResult blocked = await manager.ActivateAsync(target);
             Assert.AreEqual(ResourceFailure.ContentHeld, blocked.Failure);
             CollectionAssert.AreEquivalent(new[] { AssetId, First }, blocked.HeldAssetIds);
-            Assert.AreEqual(current.VersionId, module.CurrentVersionId);
+            Assert.AreEqual(current.VersionId, manager.CurrentVersionId);
             raw.Release();
             IAssetHandle<GameObject> handle = (await load).Value;
-            CollectionAssert.AreEqual(new[] { First }, (await module.ActivateAsync(target)).HeldAssetIds);
+            CollectionAssert.AreEqual(new[] { First }, (await manager.ActivateAsync(target)).HeldAssetIds);
             CheckReferences(handle.Asset);
             handle.Release();
-            IAssetHandle<GameObject> unchanged = (await module.LoadAssetAsync<GameObject>(Second)).Value;
-            Assert.IsTrue((await module.ActivateAsync(target)).IsSuccess);
-            Assert.AreEqual(target, module.CurrentVersionId);
+            IAssetHandle<GameObject> unchanged = (await manager.LoadAssetAsync<GameObject>(Second)).Value;
+            Assert.IsTrue((await manager.ActivateAsync(target)).IsSuccess);
+            Assert.AreEqual(target, manager.CurrentVersionId);
             CheckReferences(unchanged.Asset);
-            Assert.AreEqual(ResourceFailure.ContentNotFound, (await module.LoadRawFileAsync(AssetId)).Failure);
+            Assert.AreEqual(ResourceFailure.ContentNotFound, (await manager.LoadRawFileAsync(AssetId)).Failure);
             unchanged.Release();
         });
     }

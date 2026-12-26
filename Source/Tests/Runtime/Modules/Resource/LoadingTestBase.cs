@@ -27,7 +27,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             Assert.AreEqual("Unlit/Texture", material.shader.name);
         }
 
-        private protected ResourceModule module;
+        private protected ResourceManager manager;
         private protected string installer;
 
         private protected IEnumerator Run(Func<UniTask> body) => UniTask.ToCoroutine(async () =>
@@ -38,7 +38,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             }
             finally
             {
-                await module.EndAsync();
+                await manager.EndAsync();
             }
         });
 
@@ -52,7 +52,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             }
             source.respond = (hash, offset, receiver, token) =>
                 UniTask.FromResult(Send(receiver, File.ReadAllBytes(Path.Combine(Output, "release", hash)), offset));
-            module = new ResourceModule(new ResourceOptions(directory, source), storage);
+            manager = new ResourceManager(new ResourceOptions(directory, source), storage);
         }
     }
 }

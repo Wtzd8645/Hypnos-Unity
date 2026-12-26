@@ -20,14 +20,14 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator EndingDuringInstallerStartupCancelsTheStartAndItsWaiters() => Run(async () =>
         {
-            await module.EndAsync();
+            await manager.EndAsync();
             storage = new ContentStorage(directory, new PackagedInstallerContent(new Uri(installer).AbsoluteUri));
-            module = new ResourceModule(new ResourceOptions(directory, source), storage);
-            UniTask<ResourceResult> starting = module.StartAsync();
+            manager = new ResourceManager(new ResourceOptions(directory, source), storage);
+            UniTask<ResourceResult> starting = manager.StartAsync();
             Assert.AreEqual(UniTaskStatus.Pending, starting.Status);
-            UniTask<ResourceResult<IRawFileHandle>> pending = module.LoadRawFileAsync(AssetId);
-            UniTask<ActivationResult> activation = module.ActivateAsync(Save(RawManifest(5)));
-            await module.EndAsync();
+            UniTask<ResourceResult<IRawFileHandle>> pending = manager.LoadRawFileAsync(AssetId);
+            UniTask<ActivationResult> activation = manager.ActivateAsync(Save(RawManifest(5)));
+            await manager.EndAsync();
             Assert.AreEqual(UniTaskStatus.Succeeded, pending.Status);
             Assert.AreEqual(UniTaskStatus.Succeeded, activation.Status);
             Assert.AreEqual(ResourceFailure.Canceled, (await starting).Failure);
@@ -40,11 +40,11 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator RawFilesRequestedBeforeStartupHaveIndependentReadableHandles() => Run(async () =>
         {
-            UniTask<ResourceResult<IRawFileHandle>> pending = module.LoadRawFileAsync(AssetId);
+            UniTask<ResourceResult<IRawFileHandle>> pending = manager.LoadRawFileAsync(AssetId);
             Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
-            Assert.IsTrue((await module.StartAsync()).IsSuccess);
+            Assert.IsTrue((await manager.StartAsync()).IsSuccess);
             IRawFileHandle first = (await pending).Value;
-            IRawFileHandle second = (await module.LoadRawFileAsync(AssetId)).Value;
+            IRawFileHandle second = (await manager.LoadRawFileAsync(AssetId)).Value;
             Assert.AreNotSame(first, second);
             first.Release();
             first.Release();
@@ -57,11 +57,11 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator ConcurrentPrefabsKeepSharedReferencesUntilEachLastReleaseAndCanReload() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             AssetBundle[] baseline = GetOpenBundles();
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> one = module.LoadAssetAsync<GameObject>(First);
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> two = module.LoadAssetAsync<GameObject>(First);
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> other = module.LoadAssetAsync<GameObject>(Second);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> one = manager.LoadAssetAsync<GameObject>(First);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> two = manager.LoadAssetAsync<GameObject>(First);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> other = manager.LoadAssetAsync<GameObject>(Second);
             IAssetHandle<GameObject> a = (await one).Value;
             IAssetHandle<GameObject> b = (await two).Value;
             IAssetHandle<GameObject> c = (await other).Value;
@@ -76,7 +76,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             CheckReferences(c.Asset);
             c.Release();
             await UniTask.WaitUntil(() => !GetOpenBundles().Except(baseline).Any());
-            IAssetHandle<GameObject> again = (await module.LoadAssetAsync<GameObject>(First)).Value;
+            IAssetHandle<GameObject> again = (await manager.LoadAssetAsync<GameObject>(First)).Value;
             CheckReferences(again.Asset);
             again.Release();
         });
@@ -84,17 +84,17 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator CancelingWaitersDoesNotPreventAnotherRequestFromLoadingTheSamePrefab() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             AssetBundle[] baseline = GetOpenBundles();
             using CancellationTokenSource first = new CancellationTokenSource();
             using CancellationTokenSource last = new CancellationTokenSource();
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> one = module.LoadAssetAsync<GameObject>(First, first.Token);
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> two = module.LoadAssetAsync<GameObject>(First, last.Token);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> one = manager.LoadAssetAsync<GameObject>(First, first.Token);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> two = manager.LoadAssetAsync<GameObject>(First, last.Token);
             first.Cancel();
             last.Cancel();
             using CancellationTokenSource third = new CancellationTokenSource();
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> canceled = module.LoadAssetAsync<GameObject>(First, third.Token);
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> kept = module.LoadAssetAsync<GameObject>(First);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> canceled = manager.LoadAssetAsync<GameObject>(First, third.Token);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> kept = manager.LoadAssetAsync<GameObject>(First);
             third.Cancel();
             Assert.AreEqual(ResourceFailure.Canceled, (await one).Failure);
             Assert.AreEqual(ResourceFailure.Canceled, (await two).Failure);
@@ -110,17 +110,17 @@ namespace Blanketmen.Hypnos.Tests.Resource
         [UnityTest, Timeout(15000)]
         public IEnumerator UnknownIdsAndWrongKindsOrTypesFailWithoutAffectingOtherLoads() => Run(async () =>
         {
-            await module.StartAsync();
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> pending = module.LoadAssetAsync<GameObject>(First);
-            Assert.AreEqual(ResourceFailure.ContentNotFound, (await module.LoadAssetAsync<GameObject>("first/item.prefab")).Failure);
-            Assert.AreEqual(ResourceFailure.ContentNotFound, (await module.LoadSceneAsync("Levels/missing.unity")).Failure);
-            Assert.AreEqual(ResourceFailure.TypeMismatch, (await module.LoadAssetAsync<GameObject>(Map)).Failure);
-            Assert.AreEqual(ResourceFailure.TypeMismatch, (await module.LoadAssetAsync<TextAsset>(AssetId)).Failure);
-            Assert.AreEqual(ResourceFailure.TypeMismatch, (await module.LoadSceneAsync(First)).Failure);
-            Assert.AreEqual(ResourceFailure.TypeMismatch, (await module.LoadRawFileAsync(First)).Failure);
-            Assert.AreEqual(ResourceFailure.TypeMismatch, (await module.LoadAssetAsync<Material>(First)).Failure);
-            Assert.AreEqual(ResourceFailure.TypeMismatch, (await module.LoadAssetAsync<MeshRenderer>(First)).Failure);
-            ResourceResult<IAssetHandle<UnityEngine.Object>> prefab = await module.LoadAssetAsync<UnityEngine.Object>(First);
+            await manager.StartAsync();
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> pending = manager.LoadAssetAsync<GameObject>(First);
+            Assert.AreEqual(ResourceFailure.ContentNotFound, (await manager.LoadAssetAsync<GameObject>("first/item.prefab")).Failure);
+            Assert.AreEqual(ResourceFailure.ContentNotFound, (await manager.LoadSceneAsync("Levels/missing.unity")).Failure);
+            Assert.AreEqual(ResourceFailure.TypeMismatch, (await manager.LoadAssetAsync<GameObject>(Map)).Failure);
+            Assert.AreEqual(ResourceFailure.TypeMismatch, (await manager.LoadAssetAsync<TextAsset>(AssetId)).Failure);
+            Assert.AreEqual(ResourceFailure.TypeMismatch, (await manager.LoadSceneAsync(First)).Failure);
+            Assert.AreEqual(ResourceFailure.TypeMismatch, (await manager.LoadRawFileAsync(First)).Failure);
+            Assert.AreEqual(ResourceFailure.TypeMismatch, (await manager.LoadAssetAsync<Material>(First)).Failure);
+            Assert.AreEqual(ResourceFailure.TypeMismatch, (await manager.LoadAssetAsync<MeshRenderer>(First)).Failure);
+            ResourceResult<IAssetHandle<UnityEngine.Object>> prefab = await manager.LoadAssetAsync<UnityEngine.Object>(First);
             Assert.AreEqual(ResourceFailure.None, prefab.Failure);
             Assert.IsInstanceOf<GameObject>(prefab.Value.Asset);
             prefab.Value.Release();
@@ -135,24 +135,24 @@ namespace Blanketmen.Hypnos.Tests.Resource
             string missing = manifest.Files[manifest.Entries[First].FileHash].Dependencies.First();
             File.WriteAllBytes(Path.Combine(installer, InstallerLayout.FileListName),
                 InstallerLayout.WriteFileList(manifest.Files.Keys.Where(hash => hash != missing)));
-            await module.StartAsync();
+            await manager.StartAsync();
             AssetBundle[] baseline = GetOpenBundles();
-            Assert.AreEqual(ResourceFailure.NotDownloaded, (await module.LoadAssetAsync<GameObject>(First)).Failure);
+            Assert.AreEqual(ResourceFailure.NotDownloaded, (await manager.LoadAssetAsync<GameObject>(First)).Failure);
             Assert.IsEmpty(source.calls);
             CollectionAssert.AreEquivalent(baseline, GetOpenBundles());
-            Assert.IsTrue((await module.DownloadAsync(module.CurrentVersionId, new DownloadScope(new[] { First }))).IsSuccess);
+            Assert.IsTrue((await manager.DownloadAsync(manager.CurrentVersionId, new DownloadScope(new[] { First }))).IsSuccess);
             Assert.AreEqual(missing, source.calls.Single().name);
-            CheckReferences((await module.LoadAssetAsync<GameObject>(First)).Value.Asset);
+            CheckReferences((await manager.LoadAssetAsync<GameObject>(First)).Value.Asset);
         });
 
         [UnityTest, Timeout(15000)]
         public IEnumerator CancelingEveryWaiterUnloadsWithoutAnEndOrAnotherLoad() => Run(async () =>
         {
-            await module.StartAsync();
+            await manager.StartAsync();
             AssetBundle[] baseline = GetOpenBundles();
             using CancellationTokenSource cancel = new CancellationTokenSource();
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> a = module.LoadAssetAsync<GameObject>(First, cancel.Token);
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> b = module.LoadAssetAsync<GameObject>(First, cancel.Token);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> a = manager.LoadAssetAsync<GameObject>(First, cancel.Token);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> b = manager.LoadAssetAsync<GameObject>(First, cancel.Token);
             cancel.Cancel();
             Assert.AreEqual(ResourceFailure.Canceled, (await a).Failure);
             Assert.AreEqual(ResourceFailure.Canceled, (await b).Failure);
@@ -161,7 +161,7 @@ namespace Blanketmen.Hypnos.Tests.Resource
             do
             {
                 await UniTask.Yield();
-                result = await module.ActivateAsync(next);
+                result = await manager.ActivateAsync(next);
             } while (result.Failure == ResourceFailure.ContentHeld);
             Assert.IsTrue(result.IsSuccess);
             CollectionAssert.AreEquivalent(baseline, GetOpenBundles());
@@ -171,9 +171,9 @@ namespace Blanketmen.Hypnos.Tests.Resource
         public IEnumerator EndingWaitsForTheSourceAndUnityAndAllowsReopeningTheDirectory() => Run(async () =>
         {
             AssetBundle[] baseline = GetOpenBundles();
-            await module.StartAsync();
-            IRawFileHandle raw = (await module.LoadRawFileAsync(AssetId)).Value;
-            IAssetHandle<GameObject> asset = (await module.LoadAssetAsync<GameObject>(First)).Value;
+            await manager.StartAsync();
+            IRawFileHandle raw = (await manager.LoadRawFileAsync(AssetId)).Value;
+            IAssetHandle<GameObject> asset = (await manager.LoadAssetAsync<GameObject>(First)).Value;
             UniTaskCompletionSource exit = new UniTaskCompletionSource();
             bool hasCanceled = false;
             source.respond = async (hash, offset, receiver, token) =>
@@ -184,15 +184,15 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 return ContentSourceResult.TemporaryFailure;
             };
             string version = Save(RawManifest(5, 4, 3));
-            UniTask<ResourceResult> download = module.DownloadAsync(version, SingleFile);
+            UniTask<ResourceResult> download = manager.DownloadAsync(version, SingleFile);
             await UniTask.WaitUntil(() => source.calls.Count > 0);
-            ISceneHandle scene = (await module.LoadSceneAsync(Map)).Value;
+            ISceneHandle scene = (await manager.LoadSceneAsync(Map)).Value;
             Scene instance = scene.Scene;
             CheckReferences(asset.Asset);
-            UniTask<ResourceResult<IAssetHandle<GameObject>>> pending = module.LoadAssetAsync<GameObject>(Second);
+            UniTask<ResourceResult<IAssetHandle<GameObject>>> pending = manager.LoadAssetAsync<GameObject>(Second);
             Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
-            UniTask ending = module.EndAsync();
-            UniTask repeated = module.EndAsync();
+            UniTask ending = manager.EndAsync();
+            UniTask repeated = manager.EndAsync();
             try
             {
                 await UniTask.WaitUntil(() => hasCanceled);
@@ -205,26 +205,26 @@ namespace Blanketmen.Hypnos.Tests.Resource
             }
             await ending;
             await repeated;
-            await module.EndAsync();
+            await manager.EndAsync();
             Assert.AreEqual(ResourceFailure.Canceled, (await download).Failure);
             Assert.IsFalse(instance.isLoaded);
             Assert.Throws<ObjectDisposedException>(() => _ = raw.Path);
             Assert.Throws<ObjectDisposedException>(() => _ = asset.Asset);
-            Assert.Throws<ObjectDisposedException>(() => module.LoadRawFileAsync(AssetId));
-            Assert.Throws<ObjectDisposedException>(() => module.StartAsync());
-            Assert.Throws<ObjectDisposedException>(() => module.GetRequiredBytes(version, SingleFile));
+            Assert.Throws<ObjectDisposedException>(() => manager.LoadRawFileAsync(AssetId));
+            Assert.Throws<ObjectDisposedException>(() => manager.StartAsync());
+            Assert.Throws<ObjectDisposedException>(() => manager.GetRequiredBytes(version, SingleFile));
             CollectionAssert.AreEquivalent(baseline, GetOpenBundles());
-            module = new ResourceModule(new ResourceOptions(directory), new ContentStorage(directory, new FileInstallerContent(installer)));
-            Assert.IsTrue((await module.StartAsync()).IsSuccess);
-            CheckReferences((await module.LoadAssetAsync<GameObject>(First)).Value.Asset);
-            await module.EndAsync();
+            manager = new ResourceManager(new ResourceOptions(directory), new ContentStorage(directory, new FileInstallerContent(installer)));
+            Assert.IsTrue((await manager.StartAsync()).IsSuccess);
+            CheckReferences((await manager.LoadAssetAsync<GameObject>(First)).Value.Asset);
+            await manager.EndAsync();
         });
 
         [UnityTest, Timeout(15000)]
         public IEnumerator ShutdownWaitsForSourceExitBeforeUnloadingHeldContent() => Run(async () =>
         {
-            await module.StartAsync();
-            IAssetHandle<GameObject> asset = (await module.LoadAssetAsync<GameObject>(First)).Value;
+            await manager.StartAsync();
+            IAssetHandle<GameObject> asset = (await manager.LoadAssetAsync<GameObject>(First)).Value;
             string version = Save(RawManifest(3));
             UniTaskCompletionSource exit = new UniTaskCompletionSource();
             source.respond = async (hash, offset, receiver, token) =>
@@ -232,9 +232,9 @@ namespace Blanketmen.Hypnos.Tests.Resource
                 await exit.Task;
                 return ContentSourceResult.TemporaryFailure;
             };
-            UniTask<ResourceResult> pending = module.DownloadAsync(version, SingleFile);
+            UniTask<ResourceResult> pending = manager.DownloadAsync(version, SingleFile);
             await UniTask.WaitUntil(() => source.calls.Count > 0);
-            UniTask ending = module.EndAsync();
+            UniTask ending = manager.EndAsync();
             try
             {
                 CheckReferences(asset.Asset);
