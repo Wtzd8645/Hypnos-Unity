@@ -729,12 +729,35 @@ namespace Blanketmen.Hypnos.Tests.Flow
         }
 
         [Test]
-        public void FailureHandlerRethrowingALateErrorPublishesItOnceWithoutRecovery()
+        public void FailureHandlerAssertionFaultsRunWithAllErrorsWithoutRecovering()
         {
             List<string> calls = new List<string>();
             TestFlowState start = new TestFlowState("Start", calls);
             TestFlowState failure = new TestFlowState("Failure", calls);
             Exception error = new Exception();
+            Exception assertion = new UnityEngine.Assertions.AssertionException("assertion", "test");
+            start.OnEnter = (_, _) => throw error;
+            using FlowMachine machine = new FlowMachine(new[] { start.Define(), failure.Define() },
+                start.Id, failure.Id, _ => throw assertion);
+
+            UniTask run = machine.RunAsync();
+
+            Assert.AreEqual(UniTaskStatus.Faulted, run.Status);
+            AggregateException terminal = Assert.Throws<AggregateException>(() => run.GetAwaiter().GetResult());
+            CollectionAssert.AreEqual(new[] { error, assertion }, terminal.InnerExceptions);
+            CollectionAssert.AreEquivalent(new[] { "Enter Start", "Dispose Start", "Dispose Failure" }, calls);
+            Assert.IsFalse(machine.Send(Next));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FailureHandlerRethrowingALateErrorPublishesItOnceWithoutRecovery(bool isAssertion)
+        {
+            List<string> calls = new List<string>();
+            TestFlowState start = new TestFlowState("Start", calls);
+            TestFlowState failure = new TestFlowState("Failure", calls);
+            Exception error = isAssertion
+                ? new UnityEngine.Assertions.AssertionException("assertion", "test") : new Exception();
 
             Exception published = FailEntryWithThrowingHandler(start, failure, error, error, shouldEndBeforeFailure: true);
 

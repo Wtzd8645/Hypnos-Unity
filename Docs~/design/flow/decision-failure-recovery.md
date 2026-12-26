@@ -1,6 +1,6 @@
 # 失敗時預設前往失敗狀態，個別轉換可另行指定
 
-使用 Hypnos Flow（C#）的每個[流程](../../glossary/flow.md#flow)都必須指定一個[失敗狀態](../../glossary/flow.md#failure-state)。進入或離開[流程狀態](../../glossary/flow.md#flow-state)時發生未預期的例外，流程就前往失敗狀態；個別[轉換](../../glossary/flow.md#transition)也可以指定其他去處。這項決定依據[設計準則](criteria.md)中的失敗可復原（G6）需求。
+使用 Hypnos Flow（C#）的每個[流程](../../glossary/flow.md#flow)都必須指定一個[失敗狀態](../../glossary/flow.md#failure-state)。進入或離開[流程狀態](../../glossary/flow.md#flow-state)時發生未預期的例外，流程就前往失敗狀態；個別[轉換](../../glossary/flow.md#transition)也可以指定其他去處，指定的去處無法到達時，仍前往失敗狀態。這項決定依據[設計準則](criteria.md)中的失敗可復原（G6）需求。
 
 發生未預期的例外後，原本的狀態可能已經離開，資料也未必正確，因此必須有一個確定可用的去處。預設的失敗狀態讓每個轉換都有去處，不會因為漏設而停在無法運作的狀態。部分失敗仍有更合適的去處，例如進入世界失敗時回到大廳，因此保留個別指定。
 

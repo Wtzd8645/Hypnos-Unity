@@ -220,5 +220,29 @@ namespace Blanketmen.Hypnos.Tests.Flow
             }
             CollectionAssert.AreEqual(new[] { parent.Id }, child.ExitTargets);
         }
+
+        [Test]
+        public void TickAssertionIsThrownWithSignalsLeftForTheNextTick()
+        {
+            List<string> calls = new List<string>();
+            TestFlowState parent = new TestFlowState("Parent", calls);
+            TestFlowState child = new TestFlowState("Child", calls);
+            Exception assertion = new UnityEngine.Assertions.AssertionException("assertion", "test");
+            FlowStateDefinition[] states =
+            {
+                parent.Define(), child.Define(parent.Id, new FlowTransition(Next, parent.Id))
+            };
+            using FlowMachine machine = new FlowMachine(states, child.Id, parent.Id, _ => { });
+            machine.RunAsync().Forget();
+            machine.Send(Next);
+            child.OnTick = _ => throw assertion;
+
+            Assert.AreSame(assertion, Assert.Catch(() => machine.Tick(1)));
+            Assert.IsEmpty(child.ExitTargets);
+
+            child.OnTick = null;
+            machine.Tick(2);
+            CollectionAssert.AreEqual(new[] { parent.Id }, child.ExitTargets);
+        }
     }
 }

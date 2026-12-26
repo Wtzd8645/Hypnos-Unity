@@ -27,8 +27,9 @@ namespace Blanketmen.Hypnos.Flow
         /// <remarks>
         /// The required onFailure callback receives each unexpected entry, exit or cancellation
         /// callback error before recovery, including cancellation exceptions but excluding assertions.
-        /// After the flow ends, it receives only late non-cancellation errors. Exceptions from the
-        /// callback go to UniTask's unobserved exception handler and do not interrupt recovery.
+        /// After the flow ends, it receives only late non-cancellation errors. An assertion from the
+        /// callback ends a running flow. Its other exceptions go to UniTask's unobserved exception
+        /// handler and do not interrupt recovery.
         /// </remarks>
         public FlowMachine(IEnumerable<FlowStateDefinition> states, FlowStateId initialId,
             FlowStateId failureId, Action<Exception> onFailure)

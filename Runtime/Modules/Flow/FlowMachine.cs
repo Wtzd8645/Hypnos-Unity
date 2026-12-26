@@ -136,6 +136,7 @@ namespace Blanketmen.Hypnos.Flow
 
         /// <summary>
         /// After updating states, processes queued signals in order while idle, stopping at the first transition.
+        /// An assertion in a state update leaves them queued.
         /// </summary>
         public void Tick(float deltaSeconds)
         {
@@ -166,7 +167,7 @@ namespace Blanketmen.Hypnos.Flow
                 {
                     UpdateStates(seconds, isFixed);
                 }
-                catch (Exception updateError) when (!isFixed)
+                catch (Exception updateError) when (!isFixed && !IsAssertion(updateError))
                 {
                     try
                     {

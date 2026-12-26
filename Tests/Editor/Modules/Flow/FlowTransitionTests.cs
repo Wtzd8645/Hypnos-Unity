@@ -123,7 +123,7 @@ namespace Blanketmen.Hypnos.Tests.Flow
 
         [TestCase(true)]
         [TestCase(false)]
-        public void FirstMatchingRuleFromTheDeepestStateSelectsTheTargetPath(bool canStay)
+        public void FirstMatchingTransitionFromTheDeepestStateSelectsTheTargetPath(bool canStay)
         {
             List<string> calls = new List<string>();
             TestFlowState parent = new TestFlowState("Parent", calls);

@@ -18,6 +18,7 @@ namespace Blanketmen.Hypnos.Flow
 
         /// <summary>
         /// Optional recovery target attempted before the failure state if the transition fails.
+        /// Not attempted after a failed entry into the failure state, which ends the flow.
         /// If already active, it stays entered and only the failure callback receives the error.
         /// </summary>
         public FlowStateId? OverrideId { get; }

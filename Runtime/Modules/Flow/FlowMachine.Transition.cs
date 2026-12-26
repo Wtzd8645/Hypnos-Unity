@@ -140,7 +140,7 @@ namespace Blanketmen.Hypnos.Flow
                 {
                     if (!(error is OperationCanceledException))
                     {
-                        NotifyFailure(error);
+                        NotifyFailure(error, errors);
                     }
                 }
                 return;
@@ -150,19 +150,24 @@ namespace Blanketmen.Hypnos.Flow
             // A failure handler may dispose the flow. Preserve any assertion before notifying it.
             if (failures.Any(IsAssertion))
             {
-                End(errors);
-                completion.TrySetException(GetFailure(errors));
+                EndWithFailure(errors);
             }
             foreach (Exception error in failures)
             {
                 if (!IsAssertion(error))
                 {
-                    NotifyFailure(error);
+                    NotifyFailure(error, errors);
                 }
             }
         }
 
-        private void NotifyFailure(Exception error)
+        private void EndWithFailure(List<Exception> errors)
+        {
+            End(errors);
+            completion.TrySetException(GetFailure(errors));
+        }
+
+        private void NotifyFailure(Exception error, List<Exception> errors)
         {
             try
             {
@@ -170,6 +175,13 @@ namespace Blanketmen.Hypnos.Flow
             }
             catch (Exception handlerError)
             {
+                if (!isEnded && IsAssertion(handlerError))
+                {
+                    errors.Add(handlerError);
+                    EndWithFailure(errors);
+                    return;
+                }
+
                 // UniTask treats cancellation as a canceled task and suppresses its notification by default.
                 Exception publishedError = handlerError is OperationCanceledException
                     ? new AggregateException(handlerError)
