@@ -26,10 +26,6 @@
 
 **Dialog**　要求玩家確認、選擇或輸入的[介面](#interface)。
 
-<a id="message-box"></a>
-
-**Message Box**　只有標題、訊息與一組按鈕的 [Dialog](#dialog)，結果是玩家按下的按鈕。
-
 <a id="popup"></a>
 
 **Popup**　暫時顯示、提供與開啟處相關的選項或內容的[介面](#interface)。控制項內建的下拉清單不是 Popup。

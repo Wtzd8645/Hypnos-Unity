@@ -24,8 +24,6 @@ namespace Blanketmen.Hypnos.Gui
 
         [field: SerializeField, Min(0)] public float RetentionSeconds { get; set; } = 30;
         [field: SerializeField] public GuiContentReference[] DirectReferences { get; set; } = Array.Empty<GuiContentReference>();
-        /// <summary>Leave blank for the packaged Message Box, or supply a custom prefab identifier.</summary>
-        [field: SerializeField] public string MessageBoxContentId { get; set; }
 
         [field: SerializeField, Min(0)] public float TooltipDelay { get; set; } = .5f;
         [field: SerializeField, Min(1)] public int ToastLimit { get; set; } = 3;

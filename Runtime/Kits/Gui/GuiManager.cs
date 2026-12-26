@@ -19,7 +19,6 @@ namespace Blanketmen.Hypnos.Gui
         private readonly GuiNotificationQueue snackbars;
         private readonly GuiRoot root;
         private readonly GuiContentCache cache;
-        private readonly string messageBoxContentId;
         private readonly List<GuiEntry> interfaces = new();
         private readonly List<GuiEntry> destroying = new();
         private readonly List<GuiOpening> openings = new();
@@ -90,7 +89,6 @@ namespace Blanketmen.Hypnos.Gui
             TooltipDelay = config.TooltipDelay;
             toasts = new GuiNotificationQueue(config.ToastLimit, config.ToastDuration, CloseNotification);
             snackbars = new GuiNotificationQueue(config.SnackbarLimit, config.SnackbarDuration, CloseNotification);
-            messageBoxContentId = config.MessageBoxContentId;
             update = Update;
             project = Project;
             updateOverlays = UpdateOverlays;

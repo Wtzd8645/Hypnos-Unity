@@ -26,8 +26,6 @@ MonoBehaviour:
     prefab: {fileID: 4776268619526710821, guid: 8cfd7af05a05476409c1643f74313a5d, type: 3}
   - id: Interaction
     prefab: {fileID: 653179655632310313, guid: 36c92201efa49bf4bae62c187ee12e8f, type: 3}
-  - id: Alternate
-    prefab: {fileID: 5388449577040234501, guid: 9f32705ec80d43840a6237d4e78e2dce, type: 3}
   - id: TrailTooltip
     prefab: {fileID: 5665841610292357977, guid: ecd2118bc264d1847b7fdbd211513816, type: 3}
   - id: Overlays
@@ -54,7 +52,6 @@ MonoBehaviour:
     prefab: {fileID: 4556471350588431990, guid: 0e9418900e608de47827e423bdfe4606, type: 3}
   - id: Settings
     prefab: {fileID: 4553067175975962866, guid: 40f6099c57b03fe4dae0e36fc5f98ccc, type: 3}
-  <MessageBoxContentId>k__BackingField: 
   <TooltipDelay>k__BackingField: 0.5
   <ToastLimit>k__BackingField: 3
   <SnackbarLimit>k__BackingField: 1

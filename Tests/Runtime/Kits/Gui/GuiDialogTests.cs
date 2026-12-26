@@ -193,12 +193,42 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Until(() => chosen.Status.IsCompleted());
             Assert.AreEqual(12, Success(chosen));
         }
+
+        [UnityTest]
+        public IEnumerator EitherOpeningOperationDeliversTheParameterToTheDialog()
+        {
+            Prefab<DialogEcho>("echo");
+            StartGui();
+            UniTask<GuiResult<DialogEcho>> opening = Gui.OpenDialogAsync<DialogEcho, int, int>(Gui, 3);
+            yield return Until(() => opening.Status.IsCompleted());
+            DialogEcho dialog = Success(opening);
+            UniTask<GuiResult<int>> choice = dialog.WaitAsync();
+            dialog.Reply();
+            yield return Until(() => choice.Status.IsCompleted());
+            Assert.AreEqual(3, Success(choice));
+
+            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<DialogEcho, int, int>(Gui, 5);
+            yield return Until(() => Instances<DialogEcho>().Length == 1);
+            Instances<DialogEcho>()[0].Reply();
+            yield return Until(() => combined.Status.IsCompleted());
+            Assert.AreEqual(5, Success(combined));
+        }
     }
 
     [GuiContent("prompt")]
     public sealed class DialogPrompt : DialogBase<int>
     {
         public void Submit(int choice) => Choose(choice);
+    }
+
+    [GuiContent("echo")]
+    public sealed class DialogEcho : DialogBase<int, int>
+    {
+        private int parameter;
+
+        protected override void OnParameters(int parameter) => this.parameter = parameter;
+
+        public void Reply() => Choose(parameter);
     }
 
     [GuiContent("hints")]

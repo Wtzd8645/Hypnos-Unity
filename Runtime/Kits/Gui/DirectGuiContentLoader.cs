@@ -38,13 +38,6 @@ namespace Blanketmen.Hypnos.Gui
                 return UniTask.FromResult(GuiLoadResult.Success(prefab, null));
             }
 
-            if (contentId == MessageBox.DefaultContentId)
-            {
-                GameObject builtIn = Resources.Load<GameObject>(contentId);
-                return UniTask.FromResult(builtIn ? GuiLoadResult.Success(builtIn, null)
-                    : GuiLoadResult.Failure($"Missing built-in prefab '{contentId}'."));
-            }
-
             return fallback?.LoadAsync(contentId, cancellationToken)
                 ?? UniTask.FromResult(GuiLoadResult.Failure($"No direct reference for '{contentId}'."));
         }

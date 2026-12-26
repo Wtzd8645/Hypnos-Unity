@@ -26,7 +26,7 @@
     "samples": [
         {
             "displayName": "GUI Gallery",
-            "description": "Explore screens, HUD, controls, dialogs, Message Box, windows, menus, tooltips, notifications, callouts, virtual lists and grids, paging, tabs and transitions with direct prefab references.",
+            "description": "Explore screens, HUD, controls, dialogs, windows, menus, tooltips, notifications, callouts, virtual lists and grids, paging, tabs and transitions with direct prefab references.",
             "path": "Samples~/Gui"
         },
         {

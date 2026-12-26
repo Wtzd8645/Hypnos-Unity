@@ -17,8 +17,6 @@ namespace Blanketmen.Hypnos.Samples.Gui
         {
             AddDemo("Screen", "Move + fade / Animator", OpenScreenAsync<InteractionScreen>);
             AddDemo("Dialog", "Scale", OpenDialogAsync);
-            AddDemo("Message Box", "Three choices", () => OpenBoxAsync(false));
-            AddDemo("Long message", "Scroll to 12 choices", () => OpenBoxAsync(true));
             AddDemo("Windows & menus", "Drag / open / hover", OpenScreenAsync<OverlayScreen>);
             AddDemo("Notifications", "Queue / undo / follow", OpenScreenAsync<NoticeScreen>);
             AddDemo("Trail chat", "5,000 messages", OpenScreenAsync<ChatScreen>);
@@ -72,33 +70,6 @@ namespace Blanketmen.Hypnos.Samples.Gui
             }
             feedback.text = result.Status == GuiStatus.Succeeded ? (result.Value ? "Confirmed" : "Declined")
                 : result.Failure?.Message ?? "Dialog canceled";
-        }
-
-        private async UniTask OpenBoxAsync(bool isLong)
-        {
-            MessageBoxParameters prompt = new("Which route would you take?",
-                new MessageBoxText[] { "Coast", "Forest", "Mountains" }, "Choose a route");
-            if (isLong)
-            {
-                MessageBoxText[] choices = new MessageBoxText[12];
-                for (int i = 0; i < choices.Length; ++i)
-                {
-                    choices[i] = $"Stop {i + 1:00}";
-                }
-                prompt = new MessageBoxParameters(
-                    "Drag, use the wheel or press Down to explore all twelve stops. " +
-                    "Use Up to read this message again.\n\n" +
-                    "The trail starts on the coast, winds through a cedar forest and ends at the lookout. " +
-                    "Pick a starting point to see its number on the menu. Try rotating the screen before you choose.",
-                    choices, "Trail stops");
-            }
-            GuiResult<int> result = await Gui.OpenAndWaitAsync<MessageBox, MessageBoxParameters, int>(this, prompt, true);
-            if (!feedback)
-            {
-                return;
-            }
-            feedback.text = result.Status == GuiStatus.Succeeded ? $"Selected choice {result.Value + 1}"
-                : result.Failure?.Message ?? "Message Box canceled";
         }
 
         private UniTask ToggleTime()

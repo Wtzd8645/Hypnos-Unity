@@ -1,5 +1,6 @@
 using System;
 using Blanketmen.Hypnos.Gui;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -86,6 +87,20 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Gui.Dispose();
             Assert.Throws<ObjectDisposedException>(() => Gui.OpenHudAsync<HudStatus, int>(Gui, 7));
             Assert.Throws<ObjectDisposedException>(() => hud.CloseAsync());
+        }
+
+        [Test]
+        public void UnlistedContentWithoutALoaderFailsWithItsTypeAndIdentifier()
+        {
+            Prefab<HudStatus>("status");
+            StartGui();
+            UniTask<GuiResult<HudMeter>> opening = Gui.OpenHudAsync<HudMeter, int>(Gui, 1);
+            Assert.IsTrue(opening.Status.IsCompleted());
+            GuiResult<HudMeter> result = opening.GetAwaiter().GetResult();
+            Assert.AreEqual(GuiStatus.Failed, result.Status);
+            Assert.AreEqual(GuiFailureReason.ContentUnavailable, result.Failure.Reason);
+            Assert.AreEqual(typeof(HudMeter), result.Failure.InterfaceType);
+            Assert.AreEqual("meter", result.Failure.ContentId);
         }
     }
 

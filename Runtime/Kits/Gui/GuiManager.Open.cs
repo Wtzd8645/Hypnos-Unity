@@ -87,11 +87,6 @@ namespace Blanketmen.Hypnos.Gui
             CancellationToken cancellationToken = default) where T : ScreenBase<TParameter> =>
             Open<T>(GuiKind.Screen, this, parameter, cancellationToken);
 
-        /// <summary>Returns the zero-based button index after close. Canceling the request closes the box.</summary>
-        public UniTask<GuiResult<int>> OpenMessageBoxAsync(IGuiOpener opener, MessageBoxParameters parameter,
-            bool canCloseOnBack = false, CancellationToken cancellationToken = default) =>
-            OpenAndWaitAsync<MessageBox, MessageBoxParameters, int>(opener, parameter, canCloseOnBack, cancellationToken);
-
         /// <summary>Creates a separate dialog for each request. Use WaitAsync on the result to await its choice.</summary>
         public UniTask<GuiResult<T>> OpenDialogAsync<T, TChoice>(IGuiOpener opener,
             bool canCloseOnBack = false, CancellationToken cancellationToken = default) where T : DialogBase<TChoice> =>
@@ -146,17 +141,6 @@ namespace Blanketmen.Hypnos.Gui
                 GuiNotificationQueue.Validate(options.duration);
             }
             GuiContentAttribute declaration = type.GetCustomAttribute<GuiContentAttribute>();
-            if (type == typeof(MessageBox))
-            {
-                if (((MessageBoxParameters)parameter).buttons is not { Length: > 0 })
-                {
-                    throw new ArgumentException("A message box needs at least one button.", nameof(parameter));
-                }
-                if (!string.IsNullOrWhiteSpace(messageBoxContentId))
-                {
-                    declaration = new GuiContentAttribute(messageBoxContentId);
-                }
-            }
             if (string.IsNullOrWhiteSpace(declaration?.Id))
             {
                 throw new ArgumentException($"{type} needs a content identifier.");

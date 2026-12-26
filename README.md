@@ -21,8 +21,8 @@ To try the GUI, enable the Input System in **Player Settings > Active Input Hand
 and import **TMP Essential Resources** from **Window > TextMeshPro** using the
 project's current Unity version. Older TMP shaders can distort text after an
 upgrade. In Package Manager, import **GUI Gallery** from Hypnos's **Samples** tab.
-Open `Gallery.unity` in the imported sample and press Play. Select **Message Box**
-and choose a route. The gallery shows the number of the selected choice.
+Open `Gallery.unity` in the imported sample and press Play. Select **Dialog** and
+confirm it. The gallery shows your answer.
 
 The separate **GUI Effects** sample requires Unity 6000.3 or later and the Universal Render Pipeline (URP).
 

@@ -1,6 +1,6 @@
 # Window、Dialog 與 Popup 的前後依開啟先後與從屬決定，阻擋另外決定
 
-Hypnos GUI（C#）的[介面](../../glossary/gui.md#interface)種類只依目的區分。[Window](../../glossary/gui.md#window)、[Dialog](../../glossary/gui.md#dialog) 與 [Popup](../../glossary/gui.md#popup) 顯示在同一層：後開啟的在前方，被擁有的介面一定在[擁有者](../../glossary/gui.md#owner)前方。是否阻擋後方的介面不影響前後、從屬與其他規則，只決定後方能否操作：[Screen](../../glossary/gui.md#screen) 與 Dialog 一律阻擋，Window 由使用端在開啟時指定。這項決定依據[設計準則](criteria.md)中的介面種類（G2）、從屬一致（G3）與輸入歸屬明確（G4）需求。
+Hypnos GUI（C#）的[介面](../../glossary/gui.md#interface)種類只依目的區分。[Window](../../glossary/gui.md#window)、[Dialog](../../glossary/gui.md#dialog) 與 [Popup](../../glossary/gui.md#popup) 顯示在同一層：後開啟的在前方，被擁有的介面一定在[擁有者](../../glossary/gui.md#owner)前方。是否阻擋後方的介面不影響前後、從屬與其他規則，只決定後方能否操作：[Screen](../../glossary/gui.md#screen) 與 Dialog 一律阻擋，Window 由使用端在開啟時指定。這項決定依據[設計準則](criteria.md)中的依用途開啟介面（G2）、從屬一致（G3）與輸入歸屬明確（G4）需求。
 
 供玩家檢視內容的 Window，有時可以與其他介面並行使用，有時需要玩家先處理完；要求回應的 Dialog 也可能開啟供玩家參考的 Window。若前後依種類固定，新介面可能顯示在開啟它的介面後方而無法操作，擁有者的規則也必須為此增加例外。改由開啟先後與從屬決定後，不論由哪一種介面開啟，新介面都在前方，而且有無阻擋的 Window 適用相同的規則。
 
