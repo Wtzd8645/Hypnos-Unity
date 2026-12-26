@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("Behavior")]
-    public sealed class ReleasedRecordCompatibilityTests : StorageTestBase
+    public sealed class ReleasedRecordCompatibilityTests : StorageFixture
     {
         private const string PlainInstance = "Plain.V1-A";
         private const string SaveInstance = "Save.V1-B";

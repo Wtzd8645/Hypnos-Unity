@@ -9,7 +9,7 @@ namespace Blanketmen.Hypnos.Gui
         internal static Canvas Create(Transform root)
         {
             GameObject zone = new GameObject("Zone_Blocker", typeof(RectTransform), typeof(Canvas),
-                typeof(GraphicRaycaster), typeof(CanvasRenderer), typeof(UiNonDrawingGraphic));
+                typeof(GraphicRaycaster), typeof(CanvasRenderer), typeof(GuiNonDrawingGraphic));
             RectTransform rect = (RectTransform)zone.transform;
             rect.SetParent(root, false);
             rect.anchorMin = Vector2.zero;

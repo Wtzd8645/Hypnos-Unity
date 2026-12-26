@@ -14,9 +14,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
     [Category("Behavior")]
     public sealed class CollectionCallbackTests : CollectionFixture
     {
-        private UiList SelectedRow(Action<UiList> onDeselect)
+        private GuiList SelectedRow(Action<GuiList> onDeselect)
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ItemTemplate.gameObject.AddComponent<Button>();
             list.ResetCount(20);
             EventTrigger.Entry deselect = new() { eventID = EventTriggerType.Deselect };
@@ -36,7 +36,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             int calls = 0;
             int refreshes = 0;
             UniTask<GuiStatus> scroll = default;
-            UiList list = SelectedRow(view =>
+            GuiList list = SelectedRow(view =>
             {
                 ++calls;
                 switch (operation)
@@ -45,7 +45,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
                     case "remove": view.Remove(0, 2); break;
                     case "refresh": view.Refresh(0, 1); break;
                     case "reset": view.ResetCount(1); break;
-                    case "scroll": scroll = view.ScrollTo(10, UiAlignment.Start, false); break;
+                    case "scroll": scroll = view.ScrollTo(10, GuiAlignment.Start, false); break;
                 }
             });
             list.Binding += (index, item) =>
@@ -80,7 +80,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void DestroyingCollectionOnDeselectReleasesExactlyTheBoundItems()
         {
-            UiList list = SelectedRow(view => Object.DestroyImmediate(view.gameObject));
+            GuiList list = SelectedRow(view => Object.DestroyImmediate(view.gameObject));
             list.Remove(2, 1);
             Assert.IsTrue(list == null);
             Assert.IsEmpty(Items);
@@ -97,7 +97,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [TestCase("disable", "refresh")]
         public void ItemUpdatesRejectDataChangesAndKeepAllVisibleRows(string phase, string operation, bool isGrid = false)
         {
-            UiCollection list = isGrid ? Collection<UiGrid>() : Collection<UiList>();
+            GuiCollection list = isGrid ? Collection<GuiGrid>() : Collection<GuiList>();
             list.ItemTemplate.gameObject.AddComponent<CollectionItemCallbacks>();
             bool hasAttempted = false;
             void Edit()
@@ -175,7 +175,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             }
         }
 
-        private void AssertVisibleRows(UiCollection list)
+        private void AssertVisibleRows(GuiCollection list)
         {
             Assert.AreEqual(5, list.Count);
             Assert.AreEqual(0, list.FirstVisible);
@@ -196,7 +196,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [TestCase(false)]
         public void ReplacingWithFewerRecordsAtAnEdgeBindsOnlyRemainingIndices(bool isStart)
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             void OnReached()
             {
                 if (list.Count > 2)
@@ -222,7 +222,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [TestCase(false)]
         public void DestroyingCollectionAtAnEdgeReleasesAllBindings(bool isStart)
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             if (isStart)
             {
                 list.StartReached += () => Object.DestroyImmediate(list.gameObject);
@@ -244,7 +244,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [TestCase("create")]
         public void DestroyingTheViewDuringAnItemUpdateReleasesEveryAssignment(string phase)
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ItemTemplate.gameObject.AddComponent<CollectionItemCallbacks>();
             bool hasStarted = false;
             void DestroyView()
@@ -283,7 +283,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void DisablingDuringBindingCancelsScrollingAndRestoresTheViewport()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ResetCount(10);
             list.Binding += (index, _) =>
             {
@@ -292,7 +292,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
                     list.enabled = false;
                 }
             };
-            Assert.AreEqual(GuiStatus.Canceled, list.ScrollTo(5, UiAlignment.Start, false).GetAwaiter().GetResult());
+            Assert.AreEqual(GuiStatus.Canceled, list.ScrollTo(5, GuiAlignment.Start, false).GetAwaiter().GetResult());
             Assert.IsFalse(list.enabled);
             list.enabled = true;
             Assert.AreEqual(10, list.Count);
@@ -307,7 +307,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void ScrollRequestedDuringActivationReachesTheNewTarget()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ItemTemplate.gameObject.AddComponent<CollectionItemCallbacks>();
             list.ResetCount(1);
             CollectionItemCallbacks row = Items[0].GetComponent<CollectionItemCallbacks>();
@@ -315,7 +315,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             UniTask<GuiStatus> request = default;
             int starts = 0;
             list.StartReached += () => ++starts;
-            row.Enabled = () => request = list.ScrollTo(10, UiAlignment.Start, false);
+            row.Enabled = () => request = list.ScrollTo(10, GuiAlignment.Start, false);
             list.ResetCount(20);
             Assert.AreEqual(GuiStatus.Succeeded, request.GetAwaiter().GetResult());
             Assert.AreEqual(0, starts);
@@ -327,7 +327,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [TestCase(true)]
         public void LayoutInterruptedByAnEditIsMeasuredOnTheNextUpdate(bool hasBindingFailure)
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ItemTemplate.gameObject.AddComponent<CollectionItemCallbacks>();
             list.ResetCount(5);
             CollectionItemCallbacks row = Items[0].GetComponent<CollectionItemCallbacks>();
@@ -363,7 +363,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void CountNeutralReplacementAtStartIsOneArrival()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             int calls = 0;
             list.StartReached += () =>
             {
@@ -382,7 +382,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [TestCase(20)]
         public void ResettingUnchangedCountAtEitherEdgeDoesNotRepeatArrival(int count)
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             int starts = 0;
             int ends = 0;
             list.StartReached += () =>
@@ -403,7 +403,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreEqual(1, starts);
             if (count > 5)
             {
-                list.ScrollTo(count - 1, UiAlignment.End, false).Forget();
+                list.ScrollTo(count - 1, GuiAlignment.End, false).Forget();
                 Assert.AreEqual(2, starts);
             }
             Assert.AreEqual(1, ends);
@@ -412,14 +412,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void ZeroHeightViewportHasNoVisibleRecordEvenInsideAnItem()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ResetCount(10);
             ((RectTransform)list.transform).sizeDelta = new Vector2(200, 0);
-            list.ScrollTo(3, UiAlignment.Center, false).Forget();
+            list.ScrollTo(3, GuiAlignment.Center, false).Forget();
             Assert.AreEqual(-1, list.AnchorIndex);
             Assert.AreEqual(-1, list.LastVisible);
             ((RectTransform)list.transform).sizeDelta = new Vector2(200, 5);
-            list.ScrollTo(3, UiAlignment.Center, false).Forget();
+            list.ScrollTo(3, GuiAlignment.Center, false).Forget();
             Assert.AreEqual(3, list.AnchorIndex);
             Assert.AreEqual(3, list.LastVisible);
         }
@@ -427,7 +427,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void BindingFailureIsReportedAfterAnEdgeHandlerFinishesEditing()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             Exception binding = new Exception("Binding");
             list.Binding += (index, item) =>
             {

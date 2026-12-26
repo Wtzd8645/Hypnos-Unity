@@ -88,11 +88,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(DropdownTypes))] bool shouldUseTmp)
         {
             Mouse mouse = AddDevice<Mouse>();
-            PopupMenu template = Prefab<PopupMenu>("popup");
+            MenuPopup template = Prefab<MenuPopup>("popup");
             ((RectTransform)template.transform).sizeDelta = new Vector2(500, 500);
             AddDropdown(template, shouldUseTmp);
             StartGui();
-            PopupMenu popup = Success(Gui.OpenPopupAsync<PopupMenu>(Gui,
+            MenuPopup popup = Success(Gui.OpenPopupAsync<MenuPopup>(Gui,
                 new PopupPlacement(new Vector2(Screen.width * .1f, Screen.height * .9f))));
             Vector2 center = popup.transform.position;
             foreach (Vector2 point in new[] { (Vector2)popup.transform.TransformPoint(Vector2.right * 205), Vector2.one })
@@ -113,11 +113,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(DropdownTypes))] bool shouldUseTmp, [ValueSource(nameof(Dismissals))] bool shouldChooseOption)
         {
             Mouse mouse = AddDevice<Mouse>();
-            DialogConfirm template = Prefab<DialogConfirm>("confirm");
+            ConfirmDialog template = Prefab<ConfirmDialog>("confirm");
             AddDropdown(template, shouldUseTmp);
             Button(template, "Button_Apply", shouldChooseOption ? Vector2.down * 80 : Vector2.right * 160);
             StartGui();
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui, true));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui, true));
             Button apply = dialog.GetComponentInChildren<Button>();
             int clicks = 0;
             apply.onClick.AddListener(() => ++clicks);
@@ -143,14 +143,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(DropdownTypes))] bool shouldUseTmp)
         {
             Mouse mouse = AddDevice<Mouse>();
-            AddDropdown(Prefab<ScreenMenu>("menu"), shouldUseTmp);
-            Button(Prefab<DialogConfirm>("confirm"));
-            Button(Prefab<ScreenHome>("home"));
+            AddDropdown(Prefab<MenuScreen>("menu"), shouldUseTmp);
+            Button(Prefab<ConfirmDialog>("confirm"));
+            Button(Prefab<HomeScreen>("home"));
             StartGui();
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
             yield return Click(mouse);
             Assert.IsTrue(HasList(menu));
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
             Canvas.ForceUpdateCanvases();
             AssertCollapsed(menu);
             yield return null;
@@ -159,7 +159,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Until(() => close.Status.IsCompleted());
             yield return Click(mouse);
             Assert.IsTrue(HasList(menu));
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
             Assert.IsFalse(menu.GetComponent<Canvas>().enabled);
             Canvas.ForceUpdateCanvases();
             AssertCollapsed(menu);
@@ -174,9 +174,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Mouse mouse = AddDevice<Mouse>();
             Gamepad pad = AddDevice<Gamepad>();
             Keyboard keyboard = AddDevice<Keyboard>();
-            AddDropdown(Prefab<DialogConfirm>("confirm"), shouldUseTmp);
+            AddDropdown(Prefab<ConfirmDialog>("confirm"), shouldUseTmp);
             StartGui();
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui, true));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui, true));
             UniTask<GuiResult<bool>> choice = dialog.WaitAsync();
             yield return Click(mouse);
             Assert.IsTrue(HasList(dialog));

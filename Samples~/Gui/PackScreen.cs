@@ -13,14 +13,14 @@ namespace Blanketmen.Hypnos.Samples.Gui
         {
             if (item)
             {
-                item.GetComponentInChildren<UiButton>(true).onClick.RemoveAllListeners();
+                item.GetComponentInChildren<GuiButton>(true).onClick.RemoveAllListeners();
             }
         }
 
-        [SerializeField] private UiList categories;
-        [SerializeField] private UiGrid items;
-        [SerializeField] private UiButton back;
-        [SerializeField] private UiText feedback;
+        [SerializeField] private GuiList categories;
+        [SerializeField] private GuiGrid items;
+        [SerializeField] private GuiButton back;
+        [SerializeField] private GuiText feedback;
 
         private string category;
 
@@ -28,13 +28,13 @@ namespace Blanketmen.Hypnos.Samples.Gui
         {
             categories.Binding += (index, item) =>
             {
-                item.GetComponentInChildren<UiText>().text = Categories[index];
-                item.GetComponentInChildren<UiButton>().onClick.AddListener(() => Show(index));
+                item.GetComponentInChildren<GuiText>().text = Categories[index];
+                item.GetComponentInChildren<GuiButton>().onClick.AddListener(() => Show(index));
             };
             items.Binding += (index, item) =>
             {
-                item.GetComponentInChildren<UiText>().text = $"{category}\n<b>{index + 1:000}</b>";
-                item.GetComponentInChildren<UiButton>().onClick.AddListener(() =>
+                item.GetComponentInChildren<GuiText>().text = $"{category}\n<b>{index + 1:000}</b>";
+                item.GetComponentInChildren<GuiButton>().onClick.AddListener(() =>
                     feedback.text = $"Packed   /   {category}   {index + 1:000}");
             };
             categories.Unbinding += Unbind;

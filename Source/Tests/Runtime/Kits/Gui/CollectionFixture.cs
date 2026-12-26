@@ -39,16 +39,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
             return view;
         }
 
-        protected T Collection<T>(bool isHorizontal = false, int columns = 1) where T : UiCollection
+        protected T Collection<T>(bool isHorizontal = false, int columns = 1) where T : GuiCollection
         {
-            RectTransform view = Viewport(typeof(T) == typeof(UiList) ? "List_Test" : "Grid_Test");
+            RectTransform view = Viewport(typeof(T) == typeof(GuiList) ? "List_Test" : "Grid_Test");
             T collection = view.gameObject.AddComponent<T>();
             RectTransform template = Child<RectTransform>(Canvas, "Item_Template");
             template.gameObject.SetActive(false);
             template.sizeDelta = new Vector2(40, 40);
             collection.ItemTemplate = template;
             collection.IsHorizontal = isHorizontal;
-            if (collection is UiGrid grid)
+            if (collection is GuiGrid grid)
             {
                 grid.CellSize = new Vector2(40, 40);
                 grid.ItemsPerLine = columns;

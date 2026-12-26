@@ -7,7 +7,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
     [Category("Behavior")]
     public sealed class RemoteTimeTests
     {
-        private static readonly RemoteTimeOptions Options = new RemoteTimeOptions(1, 0.25, 0.5);
+        private static readonly RemoteTimeConfig Config = new RemoteTimeConfig(1, 0.25, 0.5);
 
         private static double Estimate(RemoteTimeSynchronizer sync, double local)
         {
@@ -27,8 +27,8 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void EachRemoteStartsUnsynchronizedAndAdoptsFirstSampleWithoutJumpEvenAfterReset()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer first = manager.CreateRemoteTimeSynchronizer(Options);
-            RemoteTimeSynchronizer other = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer first = manager.CreateRemoteTimeSynchronizer(Config);
+            RemoteTimeSynchronizer other = manager.CreateRemoteTimeSynchronizer(Config);
             first.Jumped += _ => Assert.Fail();
             AssertUnsynchronized(first);
             Assert.IsTrue(first.AddSample(12d, 2d, 2d));
@@ -49,7 +49,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void AdvanceProvidesNoFrameRemoteTimeBeforeTheFirstSample()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
 
             manager.Advance(0.25f);
             Assert.IsFalse(sync.TryGetFrameRemoteSeconds(out _));
@@ -59,8 +59,8 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void ResetDiscardsEarlierSamplesEvenWhenTheWindowHasRoomForBoth()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeOptions options = new RemoteTimeOptions(2, 0.25, 0.5);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(options);
+            RemoteTimeConfig config = new RemoteTimeConfig(2, 0.25, 0.5);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(config);
             Assert.IsTrue(sync.AddSample(10d, 1d, 1d));
             sync.Reset();
 
@@ -111,7 +111,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void NonFiniteInstantsCannotEstablishOrChangeAnEstimate(double invalid)
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
             Assert.IsFalse(sync.AddSample(invalid, 2d, 2d));
             AssertUnsynchronized(sync);
             Assert.IsTrue(sync.AddSample(11d, 1d, 1d));
@@ -126,7 +126,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void RejectedSamplesDoNotChangeEstimateOrLastAcceptedReceiveTime()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
             Assert.IsFalse(sync.AddSample(10d, 3d, 2d));
             AssertUnsynchronized(sync);
             Assert.IsTrue(sync.AddSample(12d, 2d, 2d));
@@ -142,7 +142,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void JumpAboveThresholdImmediatelyAppliesAndReportsSignedDifference(double change)
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
             int jumps = 0;
             sync.Jumped += difference =>
             {
@@ -162,7 +162,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void JumpUsesCurrentOffsetEvenWhenConsecutiveTargetsAreWithinThreshold()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
             int jumps = 0;
             sync.Jumped += difference =>
             {
@@ -182,7 +182,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void AcceptingASampleWithoutAJumpNeverLowersEstimatesAtTheSameOrLaterInstants()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
             sync.Jumped += _ => Assert.Fail();
             Assert.IsTrue(sync.AddSample(4.2, 10d, 10d));
             double previous = Estimate(sync, 10d);
@@ -200,7 +200,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void DecreasingTargetsWithinOrAtThresholdNeverJumpOrMoveEstimatesBackwards()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
             sync.Jumped += _ => Assert.Fail();
             Assert.IsTrue(sync.AddSample(10d, 0d, 0d));
             double previous = Estimate(sync, 0d);
@@ -225,8 +225,8 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         {
             using ChronoManager manager = new ChronoManager(1f);
             Clock child = manager.RealClock.CreateChild(2f);
-            RemoteTimeSynchronizer first = manager.CreateRemoteTimeSynchronizer(Options);
-            RemoteTimeSynchronizer second = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer first = manager.CreateRemoteTimeSynchronizer(Config);
+            RemoteTimeSynchronizer second = manager.CreateRemoteTimeSynchronizer(Config);
             Assert.IsTrue(first.AddSample(10d, 0d, 0d));
             Assert.IsTrue(second.AddSample(20d, 0d, 0d));
             bool wasCalled = false;
@@ -248,8 +248,8 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void DisposingManagerInvalidatesEverySynchronizer()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer first = manager.CreateRemoteTimeSynchronizer(Options);
-            RemoteTimeSynchronizer second = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer first = manager.CreateRemoteTimeSynchronizer(Config);
+            RemoteTimeSynchronizer second = manager.CreateRemoteTimeSynchronizer(Config);
             Assert.IsTrue(first.AddSample(1d, 0d, 0d));
             manager.Dispose();
             manager.Dispose();
@@ -261,7 +261,7 @@ namespace Blanketmen.Hypnos.Tests.Chrono
         public void CloselySpacedQueriesStayMonotonicAsALargeOffsetDecreases()
         {
             using ChronoManager manager = new ChronoManager(1f);
-            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Options);
+            RemoteTimeSynchronizer sync = manager.CreateRemoteTimeSynchronizer(Config);
             sync.Jumped += _ => Assert.Fail();
             Assert.IsTrue(sync.AddSample(3999999000d, 0d, 0d));
             double previous = Estimate(sync, 0d);

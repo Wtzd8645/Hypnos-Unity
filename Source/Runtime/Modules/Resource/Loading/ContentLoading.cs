@@ -221,7 +221,7 @@ namespace Blanketmen.Hypnos.Resource
             UnityEngine.Object asset = result.Value;
             if (asset == null || !(asset is T typed) || asset is Component)
             {
-                return new ResourceResult<T>(ResourceFailure.TypeMismatch);
+                return new ResourceResult<T>(ResourceFailureReason.TypeMismatch);
             }
             return new ResourceResult<T>(typed);
         }
@@ -294,7 +294,7 @@ namespace Blanketmen.Hypnos.Resource
         {
             if (token.IsCancellationRequested || IsStopping)
             {
-                return new ResourceResult<THandle>(ResourceFailure.Canceled);
+                return new ResourceResult<THandle>(ResourceFailureReason.Canceled);
             }
             Load<T> load;
             if (kind == ContentKind.Asset && assets.TryGetValue((assetId, typeof(T)), out Load shared))
@@ -326,7 +326,7 @@ namespace Blanketmen.Hypnos.Resource
                     .AttachExternalCancellation(stopping.Token);
                 if (token.IsCancellationRequested || IsStopping)
                 {
-                    return new ResourceResult<THandle>(ResourceFailure.Canceled);
+                    return new ResourceResult<THandle>(ResourceFailureReason.Canceled);
                 }
                 if (!result.IsSuccess)
                 {
@@ -338,7 +338,7 @@ namespace Blanketmen.Hypnos.Resource
             catch (OperationCanceledException) when (token.IsCancellationRequested || stopping.IsCancellationRequested)
             {
                 await UniTask.SwitchToMainThread();
-                return new ResourceResult<THandle>(ResourceFailure.Canceled);
+                return new ResourceResult<THandle>(ResourceFailureReason.Canceled);
             }
             catch (Exception error)
             {

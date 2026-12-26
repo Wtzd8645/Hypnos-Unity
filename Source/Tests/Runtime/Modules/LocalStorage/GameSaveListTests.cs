@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("Behavior")]
-    public sealed class GameSaveListTests : StorageTestBase
+    public sealed class GameSaveListTests : StorageFixture
     {
         private sealed class FixedTimeSource : IDeviceTimeSource
         {

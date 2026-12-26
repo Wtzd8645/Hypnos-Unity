@@ -8,7 +8,7 @@ using UnityEngine.Scripting;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("Behavior")]
-    public sealed class DefaultFormatTests : StorageTestBase
+    public sealed class DefaultFormatTests : StorageFixture
     {
         [Serializable, Preserve]
         private enum Limit : ulong

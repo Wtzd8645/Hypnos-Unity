@@ -3,7 +3,7 @@ using System.Threading;
 namespace Blanketmen.Hypnos.Resource
 {
 #if UNITY_EDITOR
-    internal interface IResourceEditor
+    internal interface IEditorContentServices
     {
         bool IsExitingPlayMode { get; }
         CancellationToken PlayModeEnded { get; }
@@ -19,7 +19,7 @@ namespace Blanketmen.Hypnos.Resource
         public static EditorContent Direct { get; } = new EditorContent();
 
 #if UNITY_EDITOR
-        internal static IResourceEditor Services { get; set; }
+        internal static IEditorContentServices Services { get; set; }
         internal static CancellationToken PlayModeEnded => Services?.PlayModeEnded ?? default;
 
         // The Editor can finish native operations without loading their scenes before OnApplicationQuit.

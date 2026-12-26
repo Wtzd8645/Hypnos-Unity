@@ -19,19 +19,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ScreenSucceedsAtOwnEntranceWhilePreviousStillExits()
         {
-            Prefab<ScreenHome>("home").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
-            Prefab<ScreenPage>("page").gameObject.AddComponent<ControlledTransition>();
+            Prefab<HomeScreen>("home").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
+            Prefab<PageScreen>("page").gameObject.AddComponent<ControlledTransition>();
             StartGui();
-            UniTask<GuiResult<ScreenHome>> first = Gui.OpenScreenAsync<ScreenHome, int>(0);
+            UniTask<GuiResult<HomeScreen>> first = Gui.OpenScreenAsync<HomeScreen, int>(0);
             yield return Until(() => first.Status.IsCompleted());
-            ScreenHome home = Success(first);
-            UniTask<GuiResult<ScreenPage>> second = Gui.OpenScreenAsync<ScreenPage, int>(0);
+            HomeScreen home = Success(first);
+            UniTask<GuiResult<PageScreen>> second = Gui.OpenScreenAsync<PageScreen, int>(0);
             Assert.IsFalse(second.Status.IsCompleted());
             yield return Until(() => second.Status.IsCompleted());
             Assert.AreEqual(Vector3.one, Success(second).transform.localScale);
             Assert.IsTrue(home.GetComponent<Canvas>().enabled);
             Assert.IsTrue(home.GetComponent<ControlledTransition>().IsExiting);
-            UniTask<GuiResult<ScreenHome>> back = Gui.OpenScreenAsync<ScreenHome, int>(1);
+            UniTask<GuiResult<HomeScreen>> back = Gui.OpenScreenAsync<HomeScreen, int>(1);
             home.GetComponent<ControlledTransition>().Complete();
             yield return Until(() => back.Status.IsCompleted());
             Assert.AreSame(home, Success(back));
@@ -40,13 +40,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator EntranceAndExitWaitForEveryRootTransition()
         {
-            HudMeter template = Prefab<HudMeter>("meter");
+            MeterHud template = Prefab<MeterHud>("meter");
             template.gameObject.AddComponent<ControlledTransition>();
             ControlledTransition slow = template.gameObject.AddComponent<ControlledTransition>();
             slow.shouldHoldEntrance = slow.shouldHoldExit = true;
             StartGui();
-            UniTask<GuiResult<HudMeter>> open = Gui.OpenHudAsync<HudMeter, int>(Gui, 0);
-            ControlledTransition[] motions = Instances<HudMeter>()[0].GetComponents<ControlledTransition>();
+            UniTask<GuiResult<MeterHud>> open = Gui.OpenHudAsync<MeterHud, int>(Gui, 0);
+            ControlledTransition[] motions = Instances<MeterHud>()[0].GetComponents<ControlledTransition>();
             foreach (ControlledTransition motion in motions)
             {
                 Assert.AreEqual(1, motion.Entrances);
@@ -69,21 +69,21 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator DialogBlocksFullScreenAndBothButtonsDuringEntranceAndExit()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Button(Prefab<ScreenHome>("home"));
-            DialogPrompt template = Prefab<DialogPrompt>("prompt");
+            Button(Prefab<HomeScreen>("home"));
+            PromptDialog template = Prefab<PromptDialog>("prompt");
             Button(template);
             ControlledTransition transition = template.gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldEntrance = transition.shouldHoldExit = true;
             StartGui();
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
             int behind = 0;
             int front = 0;
             home.GetComponentInChildren<UnityEngine.UI.Button>().onClick.AddListener(() => ++behind);
             yield return Click(mouse);
             Assert.AreEqual(1, behind);
-            UniTask<GuiResult<DialogPrompt>> opening = Gui.OpenDialogAsync<DialogPrompt, int>(home);
+            UniTask<GuiResult<PromptDialog>> opening = Gui.OpenDialogAsync<PromptDialog, int>(home);
             Assert.IsFalse(opening.Status.IsCompleted());
-            DialogPrompt dialog = Instances<DialogPrompt>()[0];
+            PromptDialog dialog = Instances<PromptDialog>()[0];
             dialog.GetComponentInChildren<UnityEngine.UI.Button>().onClick.AddListener(() => ++front);
             yield return Click(mouse);
             Assert.IsFalse(opening.Status.IsCompleted());
@@ -114,18 +114,18 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator PointerCannotFocusInputBehindDialogEvenDuringTransitions()
         {
             Mouse mouse = AddDevice<Mouse>();
-            InputField(Prefab<HudMeter>("meter"));
-            ControlledTransition transition = Prefab<DialogPrompt>("prompt").gameObject.AddComponent<ControlledTransition>();
+            InputField(Prefab<MeterHud>("meter"));
+            ControlledTransition transition = Prefab<PromptDialog>("prompt").gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldEntrance = transition.shouldHoldExit = true;
             StartGui();
-            HudMeter hud = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 1));
+            MeterHud hud = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 1));
             TMP_InputField field = hud.GetComponentInChildren<TMP_InputField>();
-            UniTask<GuiResult<DialogPrompt>> opening = Gui.OpenDialogAsync<DialogPrompt, int>(Gui);
+            UniTask<GuiResult<PromptDialog>> opening = Gui.OpenDialogAsync<PromptDialog, int>(Gui);
             Assert.IsTrue(Gui.IsBlocking);
             yield return Click(mouse);
             Assert.IsFalse(opening.Status.IsCompleted());
             Assert.IsFalse(field.isFocused);
-            Instances<DialogPrompt>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<PromptDialog>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => opening.Status.IsCompleted());
             yield return Click(mouse);
             Assert.IsFalse(field.isFocused);
@@ -134,7 +134,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Click(mouse);
             Assert.IsFalse(close.Status.IsCompleted());
             Assert.IsFalse(field.isFocused);
-            Instances<DialogPrompt>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<PromptDialog>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsFalse(Gui.IsBlocking);
             yield return Click(mouse);
@@ -144,15 +144,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator HidingDuringEntranceResetsAppearanceAndRestoresWithoutReplaying()
         {
-            Prefab<ScreenHome>("home");
-            Prefab<ScreenPage>("page");
-            Prefab<DialogPrompt>("prompt").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<HomeScreen>("home");
+            Prefab<PageScreen>("page");
+            Prefab<PromptDialog>("prompt").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui();
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
-            UniTask<GuiResult<DialogPrompt>> opening = Gui.OpenDialogAsync<DialogPrompt, int>(home);
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
+            UniTask<GuiResult<PromptDialog>> opening = Gui.OpenDialogAsync<PromptDialog, int>(home);
             Assert.IsFalse(opening.Status.IsCompleted());
-            ScreenPage page = Success(Gui.OpenScreenAsync<ScreenPage, int>(1));
-            DialogPrompt dialog = Success(opening);
+            PageScreen page = Success(Gui.OpenScreenAsync<PageScreen, int>(1));
+            PromptDialog dialog = Success(opening);
             Assert.IsFalse(dialog.GetComponent<Canvas>().enabled);
             UniTask back = page.CloseAsync();
             yield return Until(() => back.Status.IsCompleted());
@@ -164,14 +164,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ClosingDuringEntranceInterruptsAndReopeningUsesFreshState()
         {
-            HudStatus template = Prefab<HudStatus>("status");
+            StatusHud template = Prefab<StatusHud>("status");
             template.gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             InputField(template);
             ScrollView(template);
             StartGui();
-            UniTask<GuiResult<HudStatus>> opening = Gui.OpenHudAsync<HudStatus, int>(Gui, 1);
+            UniTask<GuiResult<StatusHud>> opening = Gui.OpenHudAsync<StatusHud, int>(Gui, 1);
             Assert.IsFalse(opening.Status.IsCompleted());
-            HudStatus old = Instances<HudStatus>()[0];
+            StatusHud old = Instances<StatusHud>()[0];
             old.GetComponentInChildren<TMP_InputField>().text = "old";
             Canvas.ForceUpdateCanvases();
             UnityEngine.UI.ScrollRect scroll = old.GetComponentInChildren<UnityEngine.UI.ScrollRect>();
@@ -181,11 +181,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
             UniTask close = old.CloseAsync();
             Assert.IsTrue(old.GetComponent<ControlledTransition>().IsExiting);
             template.GetComponent<ControlledTransition>().shouldHoldEntrance = false;
-            UniTask<GuiResult<HudStatus>> next = Gui.OpenHudAsync<HudStatus, int>(Gui, 2);
-            Assert.AreEqual(2, Instances<HudStatus>().Length);
+            UniTask<GuiResult<StatusHud>> next = Gui.OpenHudAsync<StatusHud, int>(Gui, 2);
+            Assert.AreEqual(2, Instances<StatusHud>().Length);
             yield return Until(() => close.Status.IsCompleted() && next.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, opening.GetAwaiter().GetResult().Status);
-            HudStatus fresh = Success(next);
+            StatusHud fresh = Success(next);
             Assert.IsTrue(old == null);
             Assert.AreEqual(2, fresh.Parameter);
             Assert.IsEmpty(fresh.GetComponentInChildren<TMP_InputField>().text);
@@ -195,33 +195,33 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator CancelingLastEntranceClosesItAndRestoresPreviousScreen()
         {
-            Prefab<ScreenHome>("home");
-            Prefab<ScreenMap>("map").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<HomeScreen>("home");
+            Prefab<MapScreen>("map").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui();
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
             using CancellationTokenSource cancellation = new();
-            UniTask<GuiResult<ScreenMap>> pending = Gui.OpenScreenAsync<ScreenMap, int>(2, cancellation.Token);
+            UniTask<GuiResult<MapScreen>> pending = Gui.OpenScreenAsync<MapScreen, int>(2, cancellation.Token);
             Assert.IsFalse(pending.Status.IsCompleted());
             cancellation.Cancel();
             Assert.IsTrue(pending.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, pending.GetAwaiter().GetResult().Status);
-            yield return Until(() => Instances<ScreenMap>().Length == 0);
+            yield return Until(() => Instances<MapScreen>().Length == 0);
             Assert.IsTrue(home.GetComponent<Canvas>().enabled);
         }
 
         [UnityTest]
         public IEnumerator ThrowingToastOffsetDoesNotPreventOpeningOrFocusingADialog()
         {
-            Prefab<ToastSlow>("slow").gameObject.AddComponent<FaultingOffsetTransition>();
-            Prefab<DialogPrompt>("prompt");
+            Prefab<SlowToast>("slow").gameObject.AddComponent<FaultingOffsetTransition>();
+            Prefab<PromptDialog>("prompt");
             StartGui();
-            UniTask<GuiResult<ToastSlow>> opening = Gui.OpenToastAsync<ToastSlow>(Gui);
+            UniTask<GuiResult<SlowToast>> opening = Gui.OpenToastAsync<SlowToast>(Gui);
             Assert.IsFalse(opening.Status.IsCompleted());
             LogAssert.Expect(LogType.Error, new Regex("InvalidOperationException: Toast offset"));
-            DialogPrompt dialog = Success(Gui.OpenDialogAsync<DialogPrompt, int>(Gui));
+            PromptDialog dialog = Success(Gui.OpenDialogAsync<PromptDialog, int>(Gui));
             Assert.AreSame(dialog, Gui.FocusedInterface);
             yield return Until(() => opening.Status.IsCompleted());
-            ToastSlow toast = Success(opening);
+            SlowToast toast = Success(opening);
             Assert.IsFalse(toast.GetComponent<FaultingOffsetTransition>().WasReadOutsideEntrance);
             Assert.AreSame(dialog, Gui.FocusedInterface);
         }
@@ -229,28 +229,28 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator MissingTransitionTargetDoesNotStrandOpening()
         {
-            HudMeter template = Prefab<HudMeter>("meter");
+            MeterHud template = Prefab<MeterHud>("meter");
             MissingTargetTransition transition = template.gameObject.AddComponent<MissingTargetTransition>();
             transition.target = Child<RectTransform>(template, "Panel_Content");
             Object.Destroy(transition.target.gameObject);
             yield return null;
             StartGui();
             LogAssert.Expect(LogType.Error, new Regex("MissingReferenceException: Missing target"));
-            Assert.IsNotNull(Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 1)));
+            Assert.IsNotNull(Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 1)));
         }
 
         [UnityTest]
         public IEnumerator LostOrDisabledTransitionLogsAndCompletes()
         {
-            Prefab<HudMeter>("meter").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<MeterHud>("meter").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui();
-            UniTask<GuiResult<HudMeter>> pending = Gui.OpenHudAsync<HudMeter, int>(Gui, 0);
+            UniTask<GuiResult<MeterHud>> pending = Gui.OpenHudAsync<MeterHud, int>(Gui, 0);
             Assert.IsFalse(pending.Status.IsCompleted());
             LogAssert.Expect(LogType.Error, new Regex("transition", RegexOptions.IgnoreCase));
-            Object.Destroy(Instances<HudMeter>()[0].GetComponent<ControlledTransition>());
+            Object.Destroy(Instances<MeterHud>()[0].GetComponent<ControlledTransition>());
             yield return Until(() => pending.Status.IsCompleted());
             Assert.IsNotNull(Success(pending));
-            pending = Gui.OpenHudAsync<HudMeter, int>(Gui, 1);
+            pending = Gui.OpenHudAsync<MeterHud, int>(Gui, 1);
             LogAssert.Expect(LogType.Error, new Regex("transition", RegexOptions.IgnoreCase));
             foreach (ControlledTransition transition in Instances<ControlledTransition>())
             {
@@ -263,16 +263,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator OwnerCloseAndShutdownCannotRevokeAnExitingChoice()
         {
-            Prefab<HudMeter>("meter");
-            ControlledTransition transition = Prefab<DialogPrompt>("prompt").gameObject.AddComponent<ControlledTransition>();
+            Prefab<MeterHud>("meter");
+            ControlledTransition transition = Prefab<PromptDialog>("prompt").gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldExit = true;
             StartGui();
-            HudMeter owner = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 0));
-            UniTask<GuiResult<DialogPrompt>> a = Gui.OpenDialogAsync<DialogPrompt, int>(owner);
-            UniTask<GuiResult<DialogPrompt>> b = Gui.OpenDialogAsync<DialogPrompt, int>(Gui);
+            MeterHud owner = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 0));
+            UniTask<GuiResult<PromptDialog>> a = Gui.OpenDialogAsync<PromptDialog, int>(owner);
+            UniTask<GuiResult<PromptDialog>> b = Gui.OpenDialogAsync<PromptDialog, int>(Gui);
             yield return Until(() => a.Status.IsCompleted() && b.Status.IsCompleted());
-            DialogPrompt first = Success(a);
-            DialogPrompt second = Success(b);
+            PromptDialog first = Success(a);
+            PromptDialog second = Success(b);
             UniTask<GuiResult<int>> owned = first.WaitAsync();
             UniTask<GuiResult<int>> global = second.WaitAsync();
             first.Submit(1);

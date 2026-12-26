@@ -16,15 +16,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator DelayedScreenLeavesCurrentClickableUntilSuccessAndDoesNotDelayDialog()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Button(Prefab<ScreenHome>("home"));
-            Prefab<DialogPrompt>("prompt");
+            Button(Prefab<HomeScreen>("home"));
+            Prefab<PromptDialog>("prompt");
             ControlledLoader loader = new ControlledLoader();
             StartGui(loader);
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
             int clicks = 0;
             home.GetComponentInChildren<UnityEngine.UI.Button>().onClick.AddListener(() => ++clicks);
 
-            UniTask<GuiResult<ScreenMap>> failed = Gui.OpenScreenAsync<ScreenMap, int>(1);
+            UniTask<GuiResult<MapScreen>> failed = Gui.OpenScreenAsync<MapScreen, int>(1);
             yield return Click(mouse);
             Assert.AreEqual(1, clicks);
             loader.Loads[0].Fail("offline", null);
@@ -32,19 +32,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.IsTrue(home.GetComponent<Canvas>().enabled);
 
             using CancellationTokenSource cancellation = new();
-            UniTask<GuiResult<ScreenMap>> canceled = Gui.OpenScreenAsync<ScreenMap, int>(2, cancellation.Token);
+            UniTask<GuiResult<MapScreen>> canceled = Gui.OpenScreenAsync<MapScreen, int>(2, cancellation.Token);
             cancellation.Cancel();
             Assert.AreEqual(GuiStatus.Canceled, canceled.GetAwaiter().GetResult().Status);
             loader.Loads[1].Cancel();
             Assert.IsTrue(home.GetComponent<Canvas>().enabled);
 
-            UniTask<GuiResult<ScreenMap>> opening = Gui.OpenScreenAsync<ScreenMap, int>(3);
+            UniTask<GuiResult<MapScreen>> opening = Gui.OpenScreenAsync<MapScreen, int>(3);
             yield return Click(mouse);
             Assert.AreEqual(2, clicks);
-            DialogPrompt prompt = Success(Gui.OpenDialogAsync<DialogPrompt, int>(Gui));
+            PromptDialog prompt = Success(Gui.OpenDialogAsync<PromptDialog, int>(Gui));
             Assert.IsTrue(prompt.GetComponent<Canvas>().enabled);
-            loader.Loads[2].Succeed(Prefab<ScreenMap>());
-            ScreenMap map = Success(opening);
+            loader.Loads[2].Succeed(Prefab<MapScreen>());
+            MapScreen map = Success(opening);
             Assert.IsTrue(prompt.GetComponent<Canvas>().enabled);
             Assert.Greater(prompt.GetComponent<Canvas>().sortingOrder, map.GetComponent<Canvas>().sortingOrder);
             Assert.IsFalse(home.GetComponent<Canvas>().enabled);
@@ -55,26 +55,26 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator AdjacentRequestsMergeButInterveningScreensAndCloseRunInOrder()
         {
-            Prefab<ScreenPage>("page");
-            Prefab<ScreenHome>("home");
+            Prefab<PageScreen>("page");
+            Prefab<HomeScreen>("home");
             ControlledLoader loader = new ControlledLoader();
             StartGui(loader);
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
-            UniTask<GuiResult<ScreenMap>> first = Gui.OpenScreenAsync<ScreenMap, int>(1);
-            UniTask<GuiResult<ScreenMap>> same = Gui.OpenScreenAsync<ScreenMap, int>(2);
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
+            UniTask<GuiResult<MapScreen>> first = Gui.OpenScreenAsync<MapScreen, int>(1);
+            UniTask<GuiResult<MapScreen>> same = Gui.OpenScreenAsync<MapScreen, int>(2);
             using CancellationTokenSource cancellation = new();
-            UniTask<GuiResult<ScreenHome>> canceled = Gui.OpenScreenAsync<ScreenHome, int>(9, cancellation.Token);
-            UniTask<GuiResult<ScreenPage>> page = Gui.OpenScreenAsync<ScreenPage, int>(4);
+            UniTask<GuiResult<HomeScreen>> canceled = Gui.OpenScreenAsync<HomeScreen, int>(9, cancellation.Token);
+            UniTask<GuiResult<PageScreen>> page = Gui.OpenScreenAsync<PageScreen, int>(4);
             UniTask closing = home.CloseAsync();
-            UniTask<GuiResult<ScreenMap>> back = Gui.OpenScreenAsync<ScreenMap, int>(5);
+            UniTask<GuiResult<MapScreen>> back = Gui.OpenScreenAsync<MapScreen, int>(5);
             cancellation.Cancel();
             Assert.AreEqual(GuiStatus.Canceled, canceled.GetAwaiter().GetResult().Status);
             Assert.IsFalse(page.Status.IsCompleted());
             Assert.IsFalse(closing.Status.IsCompleted());
             Assert.AreEqual(1, home.Parameter);
 
-            loader.Loads[0].Succeed(Prefab<ScreenMap>());
-            ScreenMap map = Success(first);
+            loader.Loads[0].Succeed(Prefab<MapScreen>());
+            MapScreen map = Success(first);
             Assert.AreSame(map, Success(same));
             Assert.AreEqual(2, map.Parameter);
             Assert.IsTrue(Success(page).GetComponent<Canvas>().enabled);
@@ -85,38 +85,38 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreSame(map, Success(back));
             Assert.AreEqual(5, map.Parameter);
             Assert.IsTrue(map.GetComponent<Canvas>().enabled);
-            yield return Until(() => Instances<ScreenPage>().Length == 0);
+            yield return Until(() => Instances<PageScreen>().Length == 0);
             Assert.AreEqual(1, loader.Loads.Count);
         }
 
         [UnityTest]
         public IEnumerator ReopeningBottomClosesAllAboveAndLastCloseRestoresHud()
         {
-            Prefab<ScreenHome>("home");
-            Prefab<ScreenPage>("page");
-            Prefab<HudStatus>("status");
-            Button(Prefab<HudMeter>("meter"));
+            Prefab<HomeScreen>("home");
+            Prefab<PageScreen>("page");
+            Prefab<StatusHud>("status");
+            Button(Prefab<MeterHud>("meter"));
             Mouse mouse = AddDevice<Mouse>();
             StartGui();
-            HudMeter meter = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 0));
+            MeterHud meter = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 0));
             int clicks = 0;
             meter.GetComponentInChildren<UnityEngine.UI.Button>().onClick.AddListener(() => ++clicks);
             yield return Click(mouse);
             Assert.AreEqual(1, clicks);
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
-            Assert.AreSame(home, Success(Gui.OpenScreenAsync<ScreenHome, int>(2)));
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
+            Assert.AreSame(home, Success(Gui.OpenScreenAsync<HomeScreen, int>(2)));
             Assert.AreEqual(2, home.Parameter);
             Assert.AreEqual(1, home.Shows);
-            HudStatus hud = Success(Gui.OpenHudAsync<HudStatus, int>(Gui, 2));
+            StatusHud hud = Success(Gui.OpenHudAsync<StatusHud, int>(Gui, 2));
             Assert.IsFalse(hud.GetComponent<Canvas>().enabled);
             Assert.IsTrue(meter.GetComponent<Canvas>().enabled);
             yield return Click(mouse);
             Assert.AreEqual(1, clicks);
-            ScreenPage middle = Success(Gui.OpenScreenAsync<ScreenPage, int>(1));
-            ScreenPage top = Success(Gui.OpenScreenAsync<ScreenPage, int>(2));
+            PageScreen middle = Success(Gui.OpenScreenAsync<PageScreen, int>(1));
+            PageScreen top = Success(Gui.OpenScreenAsync<PageScreen, int>(2));
             Assert.IsFalse(middle.GetComponent<Canvas>().enabled);
             Assert.IsTrue(top.GetComponent<Canvas>().enabled);
-            UniTask<GuiResult<ScreenHome>> back = Gui.OpenScreenAsync<ScreenHome, int>(3);
+            UniTask<GuiResult<HomeScreen>> back = Gui.OpenScreenAsync<HomeScreen, int>(3);
             yield return Until(() => back.Status.IsCompleted());
             Assert.AreSame(home, Success(back));
             yield return Until(() => top == null && middle == null);
@@ -133,7 +133,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("home")]
-    public sealed class ScreenHome : ScreenBase<int>
+    public sealed class HomeScreen : ScreenBase<int>
     {
         public int Parameter { get; private set; }
         public int Shows { get; private set; }
@@ -143,7 +143,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("map")]
-    public sealed class ScreenMap : ScreenBase<int>
+    public sealed class MapScreen : ScreenBase<int>
     {
         public int Parameter { get; private set; }
 
@@ -151,5 +151,5 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("page", AllowsMultiple = true)]
-    public sealed class ScreenPage : ScreenBase<int> { }
+    public sealed class PageScreen : ScreenBase<int> { }
 }

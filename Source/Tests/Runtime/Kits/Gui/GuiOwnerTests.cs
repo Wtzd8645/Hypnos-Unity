@@ -16,30 +16,30 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator DescendantsPreserveStateAcrossHidingAndCloseTogether()
         {
-            Prefab<ScreenHome>("home");
-            Prefab<ScreenPage>("page");
-            DialogPrompt template = Prefab<DialogPrompt>("prompt");
+            Prefab<HomeScreen>("home");
+            Prefab<PageScreen>("page");
+            PromptDialog template = Prefab<PromptDialog>("prompt");
             InputField(template);
             ScrollView(template);
             StartGui();
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1));
-            DialogPrompt child = Success(Gui.OpenDialogAsync<DialogPrompt, int>(home));
-            DialogPrompt leaf = Success(Gui.OpenDialogAsync<DialogPrompt, int>(child));
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1));
+            PromptDialog child = Success(Gui.OpenDialogAsync<PromptDialog, int>(home));
+            PromptDialog leaf = Success(Gui.OpenDialogAsync<PromptDialog, int>(child));
             UniTask<GuiResult<int>> choice = leaf.WaitAsync();
             leaf.GetComponentInChildren<TMP_InputField>().text = "saved";
             Canvas.ForceUpdateCanvases();
             leaf.GetComponentInChildren<ScrollRect>().verticalNormalizedPosition = 0.3f;
-            ScreenPage page = Success(Gui.OpenScreenAsync<ScreenPage, int>(0));
-            DialogPrompt hidden = Success(Gui.OpenDialogAsync<DialogPrompt, int>(leaf));
-            DialogPrompt[] descendants = { child, leaf, hidden };
-            foreach (DialogPrompt dialog in descendants)
+            PageScreen page = Success(Gui.OpenScreenAsync<PageScreen, int>(0));
+            PromptDialog hidden = Success(Gui.OpenDialogAsync<PromptDialog, int>(leaf));
+            PromptDialog[] descendants = { child, leaf, hidden };
+            foreach (PromptDialog dialog in descendants)
             {
                 Assert.IsFalse(dialog.GetComponent<Canvas>().enabled);
                 Assert.IsTrue(dialog.gameObject.activeInHierarchy);
             }
             UniTask back = page.CloseAsync();
             yield return Until(() => back.Status.IsCompleted());
-            foreach (DialogPrompt dialog in descendants)
+            foreach (PromptDialog dialog in descendants)
             {
                 Assert.IsTrue(dialog.GetComponent<Canvas>().enabled);
             }
@@ -48,28 +48,28 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.IsFalse(choice.Status.IsCompleted());
             UniTask close = home.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
-            Assert.IsEmpty(Instances<DialogPrompt>());
+            Assert.IsEmpty(Instances<PromptDialog>());
             Assert.AreEqual(GuiStatus.Canceled, choice.GetAwaiter().GetResult().Status);
         }
 
         [UnityTest]
         public IEnumerator EarlierOwnerClosingDuringSharedEntranceInvalidatesOnlyItsOwnRequest()
         {
-            Prefab<HudMeter>("meter");
-            Prefab<HudStatus>("status").gameObject.AddComponent<ControlledTransition>();
+            Prefab<MeterHud>("meter");
+            Prefab<StatusHud>("status").gameObject.AddComponent<ControlledTransition>();
             StartGui();
-            HudMeter earlier = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 1));
-            HudMeter latest = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 2));
-            UniTask<GuiResult<HudStatus>> first = Gui.OpenHudAsync<HudStatus, int>(earlier, 1);
-            UniTask<GuiResult<HudStatus>> second = Gui.OpenHudAsync<HudStatus, int>(latest, 2);
+            MeterHud earlier = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 1));
+            MeterHud latest = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 2));
+            UniTask<GuiResult<StatusHud>> first = Gui.OpenHudAsync<StatusHud, int>(earlier, 1);
+            UniTask<GuiResult<StatusHud>> second = Gui.OpenHudAsync<StatusHud, int>(latest, 2);
             using CancellationTokenSource cancellation = new();
-            UniTask<GuiResult<HudStatus>> third = Gui.OpenHudAsync<HudStatus, int>(Gui, 3, cancellation.Token);
+            UniTask<GuiResult<StatusHud>> third = Gui.OpenHudAsync<StatusHud, int>(Gui, 3, cancellation.Token);
             cancellation.Cancel();
             Assert.AreEqual(GuiStatus.Canceled, third.GetAwaiter().GetResult().Status);
             UniTask close = earlier.CloseAsync();
             yield return Until(() => close.Status.IsCompleted() && second.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, first.GetAwaiter().GetResult().Status);
-            HudStatus hud = Success(second);
+            StatusHud hud = Success(second);
             Assert.AreEqual(2, hud.Parameter);
             close = latest.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
@@ -79,18 +79,18 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ClosingHiddenOwnerSkipsExitsAndLateCancellationCannotCloseAnOpenedInterface()
         {
-            Prefab<ScreenHome>("home");
-            Prefab<ScreenPage>("page");
-            ControlledTransition transition = Prefab<DialogPrompt>("prompt").gameObject.AddComponent<ControlledTransition>();
+            Prefab<HomeScreen>("home");
+            Prefab<PageScreen>("page");
+            ControlledTransition transition = Prefab<PromptDialog>("prompt").gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldExit = true;
             StartGui();
             using CancellationTokenSource token = new();
-            ScreenHome home = Success(Gui.OpenScreenAsync<ScreenHome, int>(1, token.Token));
+            HomeScreen home = Success(Gui.OpenScreenAsync<HomeScreen, int>(1, token.Token));
             token.Cancel();
             Assert.IsTrue(home.GetComponent<Canvas>().enabled);
-            ScreenPage page = Success(Gui.OpenScreenAsync<ScreenPage, int>(1));
+            PageScreen page = Success(Gui.OpenScreenAsync<PageScreen, int>(1));
             using CancellationTokenSource late = new();
-            DialogPrompt dialog = Success(Gui.OpenDialogAsync<DialogPrompt, int>(home, false, late.Token));
+            PromptDialog dialog = Success(Gui.OpenDialogAsync<PromptDialog, int>(home, false, late.Token));
             late.Cancel();
             Assert.IsFalse(dialog.GetComponent<Canvas>().enabled);
             UniTask<GuiResult<int>> waiting = dialog.WaitAsync();
@@ -104,37 +104,37 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ClosingOwnerCancelsPendingAndRejectsNewChildren()
         {
-            Prefab<HudStatus>("status");
+            Prefab<StatusHud>("status");
             ControlledLoader loader = new ControlledLoader();
             StartGui(loader);
-            HudStatus owner = Success(Gui.OpenHudAsync<HudStatus, int>(Gui, 1));
-            UniTask<GuiResult<HudMeter>> pending = Gui.OpenHudAsync<HudMeter, int>(owner, 2);
+            StatusHud owner = Success(Gui.OpenHudAsync<StatusHud, int>(Gui, 1));
+            UniTask<GuiResult<MeterHud>> pending = Gui.OpenHudAsync<MeterHud, int>(owner, 2);
             UniTask close = owner.CloseAsync();
             Assert.AreEqual(GuiStatus.Canceled, pending.GetAwaiter().GetResult().Status);
-            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenHudAsync<HudMeter, int>(owner, 3).GetAwaiter().GetResult().Status);
+            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenHudAsync<MeterHud, int>(owner, 3).GetAwaiter().GetResult().Status);
             yield return Until(() => close.Status.IsCompleted());
-            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenHudAsync<HudMeter, int>(owner, 4).GetAwaiter().GetResult().Status);
-            loader.Loads[0].Succeed(Prefab<HudMeter>());
+            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenHudAsync<MeterHud, int>(owner, 4).GetAwaiter().GetResult().Status);
+            loader.Loads[0].Succeed(Prefab<MeterHud>());
             Assert.AreEqual(1, loader.Loads[0].Releases);
-            Assert.IsEmpty(Instances<HudMeter>());
+            Assert.IsEmpty(Instances<MeterHud>());
         }
 
         [UnityTest]
         public IEnumerator ReopeningHudMovesItForwardChangesOwnerAndRejectsCycles()
         {
-            Prefab<HudMeter>("meter");
-            Prefab<HudStatus>("status");
+            Prefab<MeterHud>("meter");
+            Prefab<StatusHud>("status");
             StartGui();
-            HudMeter a = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 1));
-            HudStatus hud = Success(Gui.OpenHudAsync<HudStatus, int>(a, 2));
-            HudMeter b = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 3));
+            MeterHud a = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 1));
+            StatusHud hud = Success(Gui.OpenHudAsync<StatusHud, int>(a, 2));
+            MeterHud b = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 3));
             Assert.Greater(b.GetComponent<Canvas>().sortingOrder, hud.GetComponent<Canvas>().sortingOrder);
-            Assert.AreSame(hud, Success(Gui.OpenHudAsync<HudStatus, int>(b, 4)));
+            Assert.AreSame(hud, Success(Gui.OpenHudAsync<StatusHud, int>(b, 4)));
             Assert.Greater(hud.GetComponent<Canvas>().sortingOrder, b.GetComponent<Canvas>().sortingOrder);
-            HudMeter child = Success(Gui.OpenHudAsync<HudMeter, int>(hud, 5));
-            HudMeter leaf = Success(Gui.OpenHudAsync<HudMeter, int>(child, 6));
-            Assert.AreSame(hud, Success(Gui.OpenHudAsync<HudStatus, int>(hud, 7)));
-            Assert.AreSame(hud, Success(Gui.OpenHudAsync<HudStatus, int>(leaf, 8)));
+            MeterHud child = Success(Gui.OpenHudAsync<MeterHud, int>(hud, 5));
+            MeterHud leaf = Success(Gui.OpenHudAsync<MeterHud, int>(child, 6));
+            Assert.AreSame(hud, Success(Gui.OpenHudAsync<StatusHud, int>(hud, 7)));
+            Assert.AreSame(hud, Success(Gui.OpenHudAsync<StatusHud, int>(leaf, 8)));
             UniTask first = a.CloseAsync();
             yield return Until(() => first.Status.IsCompleted());
             Assert.AreEqual(8, hud.Parameter);

@@ -17,8 +17,8 @@ namespace Blanketmen.Hypnos.Network
 
         public ClientState State => state;
 
-        internal TcpClientBase(TcpOptions options, bool isStream = false)
-            : base(options, false, isStream) { }
+        internal TcpClientBase(TcpConfig config, bool isStream = false)
+            : base(config, false, isStream) { }
 
         public bool Connect(string address, int port)
         {
@@ -63,7 +63,7 @@ namespace Blanketmen.Hypnos.Network
         internal override bool PumpEndpoint()
         {
             if (dial == null) return false;
-            if (!dial.TryFinish(Options.ConnectAttemptTimeout, ref lookup, out Socket socket, out ConnectFailure failure))
+            if (!dial.TryFinish(Config.ConnectAttemptTimeout, ref lookup, out Socket socket, out ConnectFailure failure))
                 return true;
 
             dial = null;

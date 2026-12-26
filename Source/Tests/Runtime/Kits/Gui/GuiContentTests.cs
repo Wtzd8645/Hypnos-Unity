@@ -20,21 +20,21 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void SingleInstanceSharesCreationAndUsesLastRemainingParametersAndOwner()
         {
-            Prefab<HudMeter>("meter");
+            Prefab<MeterHud>("meter");
             StartGui(loader);
-            HudMeter owner = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 0));
+            MeterHud owner = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 0));
             using CancellationTokenSource cancellation = new();
-            UniTask<GuiResult<HudStatus>> first = Gui.OpenHudAsync<HudStatus, int>(Gui, 1);
-            UniTask<GuiResult<HudStatus>> second = Gui.OpenHudAsync<HudStatus, int>(owner, 2);
-            UniTask<GuiResult<HudStatus>> third = Gui.OpenHudAsync<HudStatus, int>(Gui, 3, cancellation.Token);
+            UniTask<GuiResult<StatusHud>> first = Gui.OpenHudAsync<StatusHud, int>(Gui, 1);
+            UniTask<GuiResult<StatusHud>> second = Gui.OpenHudAsync<StatusHud, int>(owner, 2);
+            UniTask<GuiResult<StatusHud>> third = Gui.OpenHudAsync<StatusHud, int>(Gui, 3, cancellation.Token);
             cancellation.Cancel();
             Assert.AreEqual(GuiStatus.Canceled, third.GetAwaiter().GetResult().Status);
             Assert.AreEqual(1, loader.Loads.Count);
             Assert.AreEqual("status", loader.Loads[0].Id);
             Assert.IsFalse(loader.Loads[0].Token.IsCancellationRequested);
 
-            loader.Loads[0].Succeed(Prefab<HudStatus>());
-            HudStatus hud = Success(first);
+            loader.Loads[0].Succeed(Prefab<StatusHud>());
+            StatusHud hud = Success(first);
             Assert.AreSame(hud, Success(second));
             Assert.AreEqual(2, hud.Parameter);
             owner.CloseAsync().Forget();
@@ -46,43 +46,43 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             StartGui(loader);
             using CancellationTokenSource cancellation = new();
-            UniTask<GuiResult<HudStatus>> opening = Gui.OpenHudAsync<HudStatus, int>(Gui, 1, cancellation.Token);
+            UniTask<GuiResult<StatusHud>> opening = Gui.OpenHudAsync<StatusHud, int>(Gui, 1, cancellation.Token);
             cancellation.Cancel();
             Assert.IsTrue(opening.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, opening.GetAwaiter().GetResult().Status);
             Assert.IsTrue(loader.Loads[0].Token.IsCancellationRequested);
-            UniTask<GuiResult<HudStatus>> retry = Gui.OpenHudAsync<HudStatus, int>(Gui, 2);
+            UniTask<GuiResult<StatusHud>> retry = Gui.OpenHudAsync<StatusHud, int>(Gui, 2);
             Assert.AreEqual(1, loader.Loads.Count);
-            loader.Loads[0].Succeed(Prefab<HudStatus>());
+            loader.Loads[0].Succeed(Prefab<StatusHud>());
             Assert.AreEqual(1, loader.Loads[0].Releases);
-            Assert.IsEmpty(Instances<HudStatus>());
-            loader.Loads[1].Succeed(Prefab<HudStatus>());
+            Assert.IsEmpty(Instances<StatusHud>());
+            loader.Loads[1].Succeed(Prefab<StatusHud>());
             Assert.AreEqual(2, Success(retry).Parameter);
         }
 
         [Test]
         public void FailureAndMismatchPreserveDiagnosticsAndExistingInterfaces()
         {
-            Prefab<HudMeter>("meter");
+            Prefab<MeterHud>("meter");
             StartGui(loader);
-            HudMeter meter = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 0));
+            MeterHud meter = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 0));
             Assert.IsEmpty(loader.Loads);
             object reason = new object();
-            UniTask<GuiResult<HudStatus>> request = Gui.OpenHudAsync<HudStatus, int>(Gui, 1);
+            UniTask<GuiResult<StatusHud>> request = Gui.OpenHudAsync<StatusHud, int>(Gui, 1);
             loader.Loads[0].Fail("offline", reason);
-            GuiResult<HudStatus> failure = request.GetAwaiter().GetResult();
+            GuiResult<StatusHud> failure = request.GetAwaiter().GetResult();
             Assert.AreEqual(GuiStatus.Failed, failure.Status);
-            Assert.AreEqual(typeof(HudStatus), failure.Failure.InterfaceType);
+            Assert.AreEqual(typeof(StatusHud), failure.Failure.InterfaceType);
             Assert.AreEqual("status", failure.Failure.ContentId);
             Assert.AreEqual(GuiFailureReason.ContentUnavailable, failure.Failure.Reason);
             Assert.AreEqual("offline", failure.Failure.Message);
             Assert.AreSame(reason, failure.Failure.LoaderReason);
 
-            request = Gui.OpenHudAsync<HudStatus, int>(Gui, 2);
-            loader.Loads[1].Succeed(Prefab<HudMeter>());
+            request = Gui.OpenHudAsync<StatusHud, int>(Gui, 2);
+            loader.Loads[1].Succeed(Prefab<MeterHud>());
             failure = request.GetAwaiter().GetResult();
             Assert.AreEqual(GuiStatus.Failed, failure.Status);
-            Assert.AreEqual(typeof(HudStatus), failure.Failure.InterfaceType);
+            Assert.AreEqual(typeof(StatusHud), failure.Failure.InterfaceType);
             Assert.AreEqual("status", failure.Failure.ContentId);
             Assert.AreEqual(GuiFailureReason.ContentMismatch, failure.Failure.Reason);
             Assert.AreEqual(1, loader.Loads[1].Releases);
@@ -93,17 +93,17 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public void LoaderExceptionReachesEveryCallerAndAllowsRetry()
         {
             StartGui(loader);
-            UniTask<GuiResult<HudMeter>> first = Gui.OpenHudAsync<HudMeter, int>(Gui, 1);
-            UniTask<GuiResult<HudMeter>> second = Gui.OpenHudAsync<HudMeter, int>(Gui, 2);
+            UniTask<GuiResult<MeterHud>> first = Gui.OpenHudAsync<MeterHud, int>(Gui, 1);
+            UniTask<GuiResult<MeterHud>> second = Gui.OpenHudAsync<MeterHud, int>(Gui, 2);
             Exception fault = new InvalidOperationException();
             loader.Loads[0].Throw(fault);
             Assert.AreSame(fault, Assert.Throws<InvalidOperationException>(() => first.GetAwaiter().GetResult()));
             Assert.AreSame(fault, Assert.Throws<InvalidOperationException>(() => second.GetAwaiter().GetResult()));
-            UniTask<GuiResult<HudMeter>> retry = Gui.OpenHudAsync<HudMeter, int>(Gui, 3);
+            UniTask<GuiResult<MeterHud>> retry = Gui.OpenHudAsync<MeterHud, int>(Gui, 3);
             loader.Loads[1].Cancel();
             Assert.AreEqual(GuiStatus.Canceled, retry.GetAwaiter().GetResult().Status);
-            retry = Gui.OpenHudAsync<HudMeter, int>(Gui, 4);
-            loader.Loads[2].Succeed(Prefab<HudMeter>());
+            retry = Gui.OpenHudAsync<MeterHud, int>(Gui, 4);
+            loader.Loads[2].Succeed(Prefab<MeterHud>());
             Assert.IsNotNull(Success(retry));
         }
 
@@ -111,12 +111,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator ReleaseUnusedKeepsSharedContentUntilLastInstanceIsDestroyed()
         {
             StartGui(loader);
-            UniTask<GuiResult<HudMeter>> first = Gui.OpenHudAsync<HudMeter, int>(Gui, 1);
-            UniTask<GuiResult<HudMeter>> second = Gui.OpenHudAsync<HudMeter, int>(Gui, 2);
+            UniTask<GuiResult<MeterHud>> first = Gui.OpenHudAsync<MeterHud, int>(Gui, 1);
+            UniTask<GuiResult<MeterHud>> second = Gui.OpenHudAsync<MeterHud, int>(Gui, 2);
             Assert.AreEqual(1, loader.Loads.Count);
-            loader.Loads[0].Succeed(Prefab<HudMeter>());
-            HudMeter a = Success(first);
-            HudMeter b = Success(second);
+            loader.Loads[0].Succeed(Prefab<MeterHud>());
+            MeterHud a = Success(first);
+            MeterHud b = Success(second);
             Assert.AreNotSame(a, b);
             UniTask close = a.CloseAsync();
             UniTask duplicate = a.CloseAsync();
@@ -137,5 +137,5 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("meter", AllowsMultiple = true, IsVisibleWithScreen = true)]
-    public sealed class HudMeter : HudBase<int> { }
+    public sealed class MeterHud : HudBase<int> { }
 }

@@ -61,7 +61,7 @@ namespace Blanketmen.Hypnos.Resource
                     result = await provider.bundles.OpenAsync(bundle);
                     if (!isNeeded())
                     {
-                        return new ResourceResult<AssetBundle>(ResourceFailure.Canceled);
+                        return new ResourceResult<AssetBundle>(ResourceFailureReason.Canceled);
                     }
                     if (!result.IsSuccess)
                     {
@@ -111,20 +111,20 @@ namespace Blanketmen.Hypnos.Resource
             ContentManifest manifest = versions.Current;
             if (manifest == null)
             {
-                return new ResourceResult<IContentLocation>(ResourceFailure.NoCurrentVersion);
+                return new ResourceResult<IContentLocation>(ResourceFailureReason.NoCurrentVersion);
             }
             if (!manifest.Entries.TryGetValue(assetId, out ManifestEntry entry))
             {
-                return new ResourceResult<IContentLocation>(ResourceFailure.ContentNotFound);
+                return new ResourceResult<IContentLocation>(ResourceFailureReason.ContentNotFound);
             }
             if (entry.Kind != kind)
             {
-                return new ResourceResult<IContentLocation>(ResourceFailure.TypeMismatch);
+                return new ResourceResult<IContentLocation>(ResourceFailureReason.TypeMismatch);
             }
             ContentFile file = manifest.Files[entry.FileHash];
             if (!storage.IsLocal(file.Hash) || !file.Dependencies.All(storage.IsLocal))
             {
-                return new ResourceResult<IContentLocation>(ResourceFailure.NotDownloaded);
+                return new ResourceResult<IContentLocation>(ResourceFailureReason.NotDownloaded);
             }
             return new ResourceResult<IContentLocation>(new Location(this, manifest, entry));
         }

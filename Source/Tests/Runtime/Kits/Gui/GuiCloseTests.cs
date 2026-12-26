@@ -32,28 +32,28 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator ConsumerCloseSucceedsAndOwnerCloseCancelsEvenIfClosedAgain(
             [ValueSource(nameof(Kinds))] Kind kind, [ValueSource(nameof(Flags))] bool shouldCloseOwner)
         {
-            Prefab<ScreenMenu>("menu");
-            Prefab<HudMeter>("meter");
-            Prefab<WindowPanel>("panel");
-            Prefab<DialogConfirm>("confirm");
-            Prefab<PopupMenu>("popup");
-            Prefab<ToastSlow>("slow");
+            Prefab<MenuScreen>("menu");
+            Prefab<MeterHud>("meter");
+            Prefab<PanelWindow>("panel");
+            Prefab<ConfirmDialog>("confirm");
+            Prefab<MenuPopup>("popup");
+            Prefab<SlowToast>("slow");
             SnackbarPrefab();
-            Prefab<CalloutHint>("hint");
+            Prefab<HintCallout>("hint");
             StartGui();
             Gui.CalloutCamera = Child<Camera>(Events, "Camera_World");
             Transform target = Child<Transform>(Events, "Target_World");
             target.position = Vector3.forward * 10;
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
             GuiInterface view = kind switch
             {
-                Kind.Hud => Success(Gui.OpenHudAsync<HudMeter, int>(screen, 1)),
-                Kind.Window => Success(Gui.OpenWindowAsync<WindowPanel>(screen)),
-                Kind.Dialog => Success(Gui.OpenDialogAsync<DialogConfirm, bool>(screen)),
-                Kind.Popup => Success(Gui.OpenPopupAsync<PopupMenu>(screen, default)),
-                Kind.Toast => Success(Gui.OpenToastAsync<ToastSlow>(screen, 10)),
-                Kind.Snackbar => Success(Gui.OpenSnackbarAsync<SnackbarUndo>(screen, 10)),
-                Kind.Callout => Success(Gui.OpenCalloutAsync<CalloutHint>(screen, target)),
+                Kind.Hud => Success(Gui.OpenHudAsync<MeterHud, int>(screen, 1)),
+                Kind.Window => Success(Gui.OpenWindowAsync<PanelWindow>(screen)),
+                Kind.Dialog => Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(screen)),
+                Kind.Popup => Success(Gui.OpenPopupAsync<MenuPopup>(screen, default)),
+                Kind.Toast => Success(Gui.OpenToastAsync<SlowToast>(screen, 10)),
+                Kind.Snackbar => Success(Gui.OpenSnackbarAsync<UndoSnackbar>(screen, 10)),
+                Kind.Callout => Success(Gui.OpenCalloutAsync<HintCallout>(screen, target)),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
             UniTask<GuiResult> wait = view.WaitForCloseAsync();
@@ -76,9 +76,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator CancelingOneScreenWaitLeavesTheScreenAndOtherWaitIntact()
         {
-            Prefab<ScreenMenu>("menu");
+            Prefab<MenuScreen>("menu");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
             using CancellationTokenSource token = new();
             UniTask<GuiResult> first = screen.WaitForCloseAsync(token.Token);
             UniTask<GuiResult> second = screen.WaitForCloseAsync();
@@ -96,13 +96,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator OutsidePressAndNotificationTimeoutsAreNormalCloses()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Prefab<PopupMenu>("popup");
-            Prefab<ToastSlow>("slow");
+            Prefab<MenuPopup>("popup");
+            Prefab<SlowToast>("slow");
             SnackbarPrefab();
             StartGui();
-            PopupMenu popup = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, new PopupPlacement(Vector2.zero)));
-            ToastSlow toast = Success(Gui.OpenToastAsync<ToastSlow>(Gui, .01f));
-            SnackbarUndo bar = Success(Gui.OpenSnackbarAsync<SnackbarUndo>(Gui, .01f));
+            MenuPopup popup = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, new PopupPlacement(Vector2.zero)));
+            SlowToast toast = Success(Gui.OpenToastAsync<SlowToast>(Gui, .01f));
+            UndoSnackbar bar = Success(Gui.OpenSnackbarAsync<UndoSnackbar>(Gui, .01f));
             UniTask<GuiResult> menu = popup.WaitForCloseAsync();
             UniTask<GuiResult> notice = toast.WaitForCloseAsync();
             UniTask<GuiResult> undo = bar.WaitForCloseAsync();
@@ -119,12 +119,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(Dismissals))] Dismissal dismissal)
         {
             Keyboard keyboard = AddDevice<Keyboard>();
-            Prefab<WindowGuide>("guide").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
+            Prefab<GuideWindow>("guide").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
             StartGui();
-            UniTask<GuiResult<WindowGuide>> opening = Gui.OpenWindowAsync<WindowGuide>(Gui,
+            UniTask<GuiResult<GuideWindow>> opening = Gui.OpenWindowAsync<GuideWindow>(Gui,
                 isBlocking: true, canCloseOnBack: dismissal == Dismissal.Back);
             yield return Until(() => opening.Status.IsCompleted());
-            WindowGuide window = Success(opening);
+            GuideWindow window = Success(opening);
             UniTask<GuiResult> wait = window.WaitForCloseAsync();
             ControlledTransition exit = window.GetComponent<ControlledTransition>();
             if (dismissal == Dismissal.Back)
@@ -153,13 +153,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator OwnerCloseOrShutdownDuringExitPreservesNormalClose(
             [ValueSource(nameof(Flags))] bool shouldShutdown)
         {
-            Prefab<WindowPanel>("panel");
-            Prefab<WindowGuide>("guide").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
+            Prefab<PanelWindow>("panel");
+            Prefab<GuideWindow>("guide").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
             StartGui();
-            WindowPanel owner = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            UniTask<GuiResult<WindowGuide>> opening = Gui.OpenWindowAsync<WindowGuide>(owner);
+            PanelWindow owner = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            UniTask<GuiResult<GuideWindow>> opening = Gui.OpenWindowAsync<GuideWindow>(owner);
             yield return Until(() => opening.Status.IsCompleted());
-            WindowGuide window = Success(opening);
+            GuideWindow window = Success(opening);
             UniTask<GuiResult> ownerWait = owner.WaitForCloseAsync();
             UniTask<GuiResult> wait = window.WaitForCloseAsync();
             window.Finish();
@@ -182,11 +182,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator CancelingAllOpeningRequestsDuringEntranceInterruptsCloseWait()
         {
-            Prefab<WindowGuide>("guide").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<GuideWindow>("guide").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui();
             using CancellationTokenSource token = new();
-            UniTask<GuiResult<WindowGuide>> opening = Gui.OpenWindowAsync<WindowGuide>(Gui, cancellationToken: token.Token);
-            WindowGuide window = Instances<WindowGuide>()[0];
+            UniTask<GuiResult<GuideWindow>> opening = Gui.OpenWindowAsync<GuideWindow>(Gui, cancellationToken: token.Token);
+            GuideWindow window = Instances<GuideWindow>()[0];
             Assert.AreEqual(1, window.GetComponent<ControlledTransition>().Entrances);
             UniTask<GuiResult> wait = window.WaitForCloseAsync();
             token.Cancel();
@@ -200,13 +200,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator SelfCloseDuringEntranceCancelsOpeningButSucceedsAfterExit()
         {
-            WindowGuide template = Prefab<WindowGuide>("guide");
+            GuideWindow template = Prefab<GuideWindow>("guide");
             template.ShouldCloseOnShow = true;
             ControlledTransition transition = template.gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldEntrance = transition.shouldHoldExit = true;
             StartGui();
-            UniTask<GuiResult<WindowGuide>> opening = Gui.OpenWindowAsync<WindowGuide>(Gui);
-            WindowGuide window = Instances<WindowGuide>()[0];
+            UniTask<GuiResult<GuideWindow>> opening = Gui.OpenWindowAsync<GuideWindow>(Gui);
+            GuideWindow window = Instances<GuideWindow>()[0];
             UniTask<GuiResult> wait = window.WaitForCloseAsync();
             ControlledTransition motion = window.GetComponent<ControlledTransition>();
             Assert.AreEqual(1, motion.Entrances);
@@ -223,16 +223,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator HideOrRestoreFaultCancelsWait(
             [ValueSource(nameof(Flags))] bool shouldFailOnHide)
         {
-            Prefab<ScreenMenu>("menu");
-            Prefab<ScreenMap>("map");
-            Prefab<WindowGuide>("guide");
+            Prefab<MenuScreen>("menu");
+            Prefab<MapScreen>("map");
+            Prefab<GuideWindow>("guide");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowGuide window = Success(Gui.OpenWindowAsync<WindowGuide>(screen));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            GuideWindow window = Success(Gui.OpenWindowAsync<GuideWindow>(screen));
             UniTask<GuiResult> wait = window.WaitForCloseAsync();
             window.ShouldFailOnHide = shouldFailOnHide;
             LogAssert.Expect(LogType.Error, new Regex(shouldFailOnHide ? "window hide fault" : "window show fault"));
-            ScreenMap map = Success(Gui.OpenScreenAsync<ScreenMap, int>(1));
+            MapScreen map = Success(Gui.OpenScreenAsync<MapScreen, int>(1));
             if (!shouldFailOnHide)
             {
                 Assert.IsFalse(window.GetComponent<Canvas>().enabled);
@@ -247,7 +247,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("guide")]
-    public sealed class WindowGuide : WindowBase
+    public sealed class GuideWindow : WindowBase
     {
         [field: SerializeField] public bool ShouldCloseOnShow { get; set; }
         [field: SerializeField] public bool ShouldFailOnShow { get; set; }

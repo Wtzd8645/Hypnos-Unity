@@ -23,7 +23,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [TestCase(8u, 8u)]
         public void TransitionErrorsUseTheConfiguredCategoryOrHypnosWhenOmitted(uint? category, uint expected)
         {
-            HudStatus template = Prefab<HudStatus>();
+            StatusHud template = Prefab<StatusHud>();
             template.gameObject.AddComponent<ControlledTransition>().enabled = false;
             Config.DirectReferences = new[] { new GuiContentReference { id = "status", prefab = template } };
             using GuiManager manager = category.HasValue
@@ -34,7 +34,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Logging.AttachReceiver(receiver);
             try
             {
-                Success(manager.OpenHudAsync<HudStatus, int>(manager, 1));
+                Success(manager.OpenHudAsync<StatusHud, int>(manager, 1));
                 Assert.AreEqual(expected, receiver.category);
             }
             finally
@@ -63,7 +63,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             GuiContentReference entry = new GuiContentReference { id = "item" };
             Config.DirectReferences = new[] { entry };
             Assert.Throws<ArgumentException>(() => new GuiManager(Config, Events));
-            entry.prefab = Prefab<HudStatus>();
+            entry.prefab = Prefab<StatusHud>();
             entry.id = " ";
             Assert.Throws<ArgumentException>(() => new GuiManager(Config, Events));
             entry.id = "item";
@@ -75,42 +75,42 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void DirectContentIsAvailableImmediatelyAndInvalidRequestsLeaveItUnchanged()
         {
-            Prefab<HudStatus>("status");
+            Prefab<StatusHud>("status");
             StartGui();
-            HudStatus hud = Success(Gui.OpenHudAsync<HudStatus, int>(Gui, 5));
-            Assert.Throws<ArgumentException>(() => Gui.OpenHudAsync<HudUndeclared, int>(Gui, 0));
-            Assert.Throws<ArgumentNullException>(() => Gui.OpenHudAsync<HudStatus, int>(null, 9));
+            StatusHud hud = Success(Gui.OpenHudAsync<StatusHud, int>(Gui, 5));
+            Assert.Throws<ArgumentException>(() => Gui.OpenHudAsync<UndeclaredHud, int>(Gui, 0));
+            Assert.Throws<ArgumentNullException>(() => Gui.OpenHudAsync<StatusHud, int>(null, 9));
             Assert.AreEqual(5, hud.Parameter);
             Assert.IsTrue(hud.GetComponent<Canvas>().enabled);
             Assert.IsFalse(Gui.IsBlocking);
             Gui.Dispose();
             Gui.Dispose();
-            Assert.Throws<ObjectDisposedException>(() => Gui.OpenHudAsync<HudStatus, int>(Gui, 7));
+            Assert.Throws<ObjectDisposedException>(() => Gui.OpenHudAsync<StatusHud, int>(Gui, 7));
             Assert.Throws<ObjectDisposedException>(() => hud.CloseAsync());
         }
 
         [Test]
         public void UnlistedContentWithoutALoaderFailsWithItsTypeAndIdentifier()
         {
-            Prefab<HudStatus>("status");
+            Prefab<StatusHud>("status");
             StartGui();
-            UniTask<GuiResult<HudMeter>> opening = Gui.OpenHudAsync<HudMeter, int>(Gui, 1);
+            UniTask<GuiResult<MeterHud>> opening = Gui.OpenHudAsync<MeterHud, int>(Gui, 1);
             Assert.IsTrue(opening.Status.IsCompleted());
-            GuiResult<HudMeter> result = opening.GetAwaiter().GetResult();
+            GuiResult<MeterHud> result = opening.GetAwaiter().GetResult();
             Assert.AreEqual(GuiStatus.Failed, result.Status);
             Assert.AreEqual(GuiFailureReason.ContentUnavailable, result.Failure.Reason);
-            Assert.AreEqual(typeof(HudMeter), result.Failure.InterfaceType);
+            Assert.AreEqual(typeof(MeterHud), result.Failure.InterfaceType);
             Assert.AreEqual("meter", result.Failure.ContentId);
         }
     }
 
     [GuiContent("status")]
-    public sealed class HudStatus : HudBase<int>
+    public sealed class StatusHud : HudBase<int>
     {
         public int Parameter { get; private set; }
 
         protected override void OnParameters(int parameter) => Parameter = parameter;
     }
 
-    public sealed class HudUndeclared : HudBase<int> { }
+    public sealed class UndeclaredHud : HudBase<int> { }
 }

@@ -21,13 +21,13 @@ namespace Blanketmen.Hypnos.Editor.Build
             {
                 string path = string.IsNullOrEmpty(guid) ? "" : AssetDatabase.GUIDToAssetPath(guid);
                 string location = $"{scope} [{index++}] {guid} {path}";
-                if (string.IsNullOrEmpty(path) || AssetDatabase.GetMainAssetTypeAtPath(path) != typeof(AssetGroupSettings))
+                if (string.IsNullOrEmpty(path) || AssetDatabase.GetMainAssetTypeAtPath(path) != typeof(AssetGroupConfig))
                 {
                     plan.errors.Add(new ContentIssue(location, "Group settings asset is missing."));
                     continue;
                 }
                 bool wasLoaded = AssetDatabase.IsMainAssetAtPathLoaded(path);
-                AssetGroupSettings group = AssetDatabase.LoadAssetAtPath<AssetGroupSettings>(path);
+                AssetGroupConfig group = AssetDatabase.LoadAssetAtPath<AssetGroupConfig>(path);
                 if (group == null)
                 {
                     plan.errors.Add(new ContentIssue(location, "Cannot load group settings."));
@@ -90,7 +90,7 @@ namespace Blanketmen.Hypnos.Editor.Build
             return plan;
         }
 
-        private static void AddUnits(ContentPlan plan, AssetGroupSettings group, string folder, PlayerAssetRules playerAssets)
+        private static void AddUnits(ContentPlan plan, AssetGroupConfig group, string folder, PlayerAssetRules playerAssets)
         {
             Dictionary<(string, ContentKind), BundlingUnit> units = new Dictionary<(string, ContentKind), BundlingUnit>();
             string[] guids = AssetDatabase.FindAssets(string.Empty, new[] { folder });
@@ -104,7 +104,7 @@ namespace Blanketmen.Hypnos.Editor.Build
                     continue;
                 }
                 Type type = AssetDatabase.GetMainAssetTypeAtPath(path);
-                if (type == typeof(AssetGroupSettings) || type == typeof(MonoScript) ||
+                if (type == typeof(AssetGroupConfig) || type == typeof(MonoScript) ||
                     Path.GetExtension(path).ToLowerInvariant() is ".cs" or ".dll" or ".asmdef" or ".asmref")
                 {
                     continue;

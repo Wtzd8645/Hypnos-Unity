@@ -19,7 +19,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         private static readonly bool[] LoadingStates = { true, false };
         private static readonly bool[] Flags = { false, true };
 
-        private static IEnumerator Visible() => Until(() => Instances<TooltipHelp>().Length == 1);
+        private static IEnumerator Visible() => Until(() => Instances<HelpTooltip>().Length == 1);
 
         [UnityTest]
         public IEnumerator MovingSelectionBetweenOtherButtonsRevokesTheHoverHint(
@@ -29,19 +29,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Gamepad pad = AddDevice<Gamepad>();
             Config.TooltipDelay = 0;
             ControlledLoader loader = new();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             Button(template, "Button_First", Vector2.left * 140);
             Button(template, "Button_Next");
-            Button(template, "Button_Help", Vector2.right * 140).gameObject.AddComponent<UiTooltipTrigger>();
+            Button(template, "Button_Help", Vector2.right * 140).gameObject.AddComponent<GuiTooltipTrigger>();
             StartGui(loader);
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            UiTooltipTrigger trigger = menu.GetComponentInChildren<UiTooltipTrigger>();
-            trigger.Configure<TooltipHelp>();
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
+            GuiTooltipTrigger trigger = menu.GetComponentInChildren<GuiTooltipTrigger>();
+            trigger.Configure<HelpTooltip>();
             InputSystem.QueueStateEvent(mouse, new MouseState { position = trigger.transform.position });
             yield return Until(() => loader.Loads.Count == 1);
             if (!isLoading)
             {
-                loader.Loads[0].Succeed(Prefab<TooltipHelp>());
+                loader.Loads[0].Succeed(Prefab<HelpTooltip>());
                 yield return Visible();
             }
             yield return Press(pad, GamepadButton.DpadRight);
@@ -49,10 +49,10 @@ namespace Blanketmen.Hypnos.Tests.Gui
             if (isLoading)
             {
                 Assert.IsTrue(loader.Loads[0].Token.IsCancellationRequested);
-                loader.Loads[0].Succeed(Prefab<TooltipHelp>());
+                loader.Loads[0].Succeed(Prefab<HelpTooltip>());
             }
             yield return null;
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
         }
 
         [UnityTest]
@@ -60,25 +60,25 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             ControlledLoader loader = new();
-            ScreenMenu menu = OpenMenu(loader);
+            MenuScreen menu = OpenMenu(loader);
             Gui.IsNavigationEnabled = true;
             yield return Until(() => loader.Loads.Count == 1);
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
             Assert.IsTrue(loader.Loads[0].Token.IsCancellationRequested);
-            loader.Loads[0].Succeed(Prefab<TooltipHelp>());
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            loader.Loads[0].Succeed(Prefab<HelpTooltip>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
             dialog.CloseAsync().Forget();
             yield return Until(() => loader.Loads.Count == 2);
-            loader.Loads[1].Succeed(Prefab<TooltipHelp>());
+            loader.Loads[1].Succeed(Prefab<HelpTooltip>());
             yield return Visible();
-            TooltipHelp first = Instances<TooltipHelp>()[0];
+            HelpTooltip first = Instances<HelpTooltip>()[0];
             Button other = menu.GetComponentsInChildren<Button>()[1];
             InputSystem.QueueStateEvent(mouse, new MouseState { position = other.transform.position });
             yield return Until(() => !first);
             yield return Visible();
             Assert.AreSame(menu, Gui.FocusedInterface);
             other.enabled = false;
-            yield return Until(() => Instances<TooltipHelp>().Length == 0);
+            yield return Until(() => Instances<HelpTooltip>().Length == 0);
         }
 
         [UnityTest]
@@ -86,15 +86,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             ControlledLoader loader = new();
-            ScreenMenu menu = OpenMenu(loader);
+            MenuScreen menu = OpenMenu(loader);
             Button button = menu.GetComponentInChildren<Button>();
             InputSystem.QueueStateEvent(mouse, new MouseState { position = button.transform.position });
             yield return Until(() => loader.Loads.Count == 1);
             UnityEngine.Object.Destroy(button);
             yield return Until(() => loader.Loads[0].Token.IsCancellationRequested);
-            loader.Loads[0].Succeed(Prefab<TooltipHelp>());
+            loader.Loads[0].Succeed(Prefab<HelpTooltip>());
             Assert.AreEqual(1, loader.Loads[0].Releases);
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
         }
 
         [UnityTest]
@@ -102,10 +102,10 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             ControlledLoader loader = new();
-            ScreenMenu menu = OpenMenu(loader);
+            MenuScreen menu = OpenMenu(loader);
             InputSystem.QueueStateEvent(mouse, new MouseState { position = menu.transform.position });
             yield return Until(() => loader.Loads.Count == 1);
-            LogAssert.Expect(LogType.Error, new Regex("TooltipHelp.*help.*broken"));
+            LogAssert.Expect(LogType.Error, new Regex("HelpTooltip.*help.*broken"));
             loader.Loads[0].Throw(new InvalidOperationException("broken"));
         }
 
@@ -113,15 +113,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator BlockingTheOwnerFromTooltipShowLeavesNoOrphan()
         {
             Config.TooltipDelay = 0;
-            Button(Prefab<ScreenMenu>("menu")).gameObject.AddComponent<UiTooltipTrigger>();
-            Prefab<TooltipPrompt>("promptTip");
-            Prefab<DialogConfirm>("confirm");
+            Button(Prefab<MenuScreen>("menu")).gameObject.AddComponent<GuiTooltipTrigger>();
+            Prefab<PromptTooltip>("promptTip");
+            Prefab<ConfirmDialog>("confirm");
             StartGui();
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            menu.GetComponentInChildren<UiTooltipTrigger>().Configure<TooltipPrompt>();
-            yield return Until(() => Gui.FocusedInterface is DialogConfirm);
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
+            menu.GetComponentInChildren<GuiTooltipTrigger>().Configure<PromptTooltip>();
+            yield return Until(() => Gui.FocusedInterface is ConfirmDialog);
             yield return null;
-            Assert.IsEmpty(Instances<TooltipPrompt>());
+            Assert.IsEmpty(Instances<PromptTooltip>());
         }
 
         [UnityTest]
@@ -131,15 +131,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Config.IsNavigationEnabled = false;
             Config.TooltipDelay = 0;
             ControlledLoader loader = new();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
-            UiList viewport = Child<UiList>(template, "List_Messages");
+            MenuScreen template = Prefab<MenuScreen>("menu");
+            GuiList viewport = Child<GuiList>(template, "List_Messages");
             viewport.gameObject.AddComponent<RectMask2D>();
             Button item = Button(viewport);
-            item.gameObject.AddComponent<UiTooltipTrigger>();
+            item.gameObject.AddComponent<GuiTooltipTrigger>();
             item.gameObject.SetActive(false);
             viewport.ItemTemplate = (RectTransform)item.transform;
             StartGui(loader);
-            UiList list = Success(Gui.OpenScreenAsync<ScreenMenu>()).GetComponentInChildren<UiList>();
+            GuiList list = Success(Gui.OpenScreenAsync<MenuScreen>()).GetComponentInChildren<GuiList>();
             RectTransform first = null;
             int current = -1;
             list.Binding += (index, rect) =>
@@ -147,7 +147,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
                 if (index == 0)
                 {
                     first = rect;
-                    rect.GetComponent<UiTooltipTrigger>().Configure<TooltipHelp>();
+                    rect.GetComponent<GuiTooltipTrigger>().Configure<HelpTooltip>();
                 }
                 if (rect == first)
                 {
@@ -159,42 +159,42 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Until(() => loader.Loads.Count == 1);
             if (!isLoading)
             {
-                loader.Loads[0].Succeed(Prefab<TooltipHelp>());
+                loader.Loads[0].Succeed(Prefab<HelpTooltip>());
                 yield return Visible();
             }
-            list.ScrollTo(50, UiAlignment.Start, false).Forget();
+            list.ScrollTo(50, GuiAlignment.Start, false).Forget();
             Assert.Greater(current, 0);
             if (isLoading)
             {
                 Assert.IsTrue(loader.Loads[0].Token.IsCancellationRequested);
-                loader.Loads[0].Succeed(Prefab<TooltipHelp>());
+                loader.Loads[0].Succeed(Prefab<HelpTooltip>());
                 Assert.AreEqual(1, loader.Loads[0].Releases);
             }
             else
             {
-                Assert.IsTrue(Array.TrueForAll(Instances<TooltipHelp>(), tip => !tip.GetComponent<Canvas>().enabled));
+                Assert.IsTrue(Array.TrueForAll(Instances<HelpTooltip>(), tip => !tip.GetComponent<Canvas>().enabled));
             }
             yield return null;
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
         }
 
-        private ScreenMenu OpenMenu(ControlledLoader loader = null)
+        private MenuScreen OpenMenu(ControlledLoader loader = null)
         {
             Config.IsNavigationEnabled = false;
             Config.TooltipDelay = .12f;
-            ScreenMenu menu = Prefab<ScreenMenu>("menu");
-            Button(menu).gameObject.AddComponent<UiTooltipTrigger>();
-            Button(menu, "Button_Next", Vector2.right * 150).gameObject.AddComponent<UiTooltipTrigger>();
+            MenuScreen menu = Prefab<MenuScreen>("menu");
+            Button(menu).gameObject.AddComponent<GuiTooltipTrigger>();
+            Button(menu, "Button_Next", Vector2.right * 150).gameObject.AddComponent<GuiTooltipTrigger>();
             if (loader == null)
             {
-                Button(Prefab<TooltipHelp>("help"));
+                Button(Prefab<HelpTooltip>("help"));
             }
-            Prefab<DialogConfirm>("confirm");
+            Prefab<ConfirmDialog>("confirm");
             StartGui(loader);
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            foreach (UiTooltipTrigger trigger in screen.GetComponentsInChildren<UiTooltipTrigger>())
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            foreach (GuiTooltipTrigger trigger in screen.GetComponentsInChildren<GuiTooltipTrigger>())
             {
-                trigger.Configure<TooltipHelp>();
+                trigger.Configure<HelpTooltip>();
             }
             return screen;
         }
@@ -204,19 +204,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
             double deadline = Time.unscaledTimeAsDouble + Config.TooltipDelay;
             yield return Until(() =>
             {
-                Assert.IsEmpty(Instances<TooltipHelp>());
+                Assert.IsEmpty(Instances<HelpTooltip>());
                 return Time.unscaledTimeAsDouble >= deadline;
             });
             // Let the trigger evaluate the deadline in LateUpdate.
             yield return null;
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
         }
 
         [UnityTest]
         public IEnumerator HoverRequiresDelayAndTooltipNeverInterceptsOrReopensOnPress()
         {
             Mouse mouse = AddDevice<Mouse>();
-            ScreenMenu menu = OpenMenu();
+            MenuScreen menu = OpenMenu();
             Button button = menu.GetComponentInChildren<Button>();
             int presses = 0;
             button.onClick.AddListener(() => ++presses);
@@ -224,12 +224,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
             MouseState away = new MouseState { position = Vector2.one };
             InputSystem.QueueStateEvent(mouse, here);
             yield return null;
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
             InputSystem.QueueStateEvent(mouse, away);
             yield return AssertTooltipStaysClosed();
             InputSystem.QueueStateEvent(mouse, here);
             yield return Visible();
-            TooltipHelp help = Instances<TooltipHelp>()[0];
+            HelpTooltip help = Instances<HelpTooltip>()[0];
             Assert.IsFalse(help.TryGetComponent(out GraphicRaycaster raycaster) && raycaster.enabled);
             Assert.AreSame(menu, Gui.FocusedInterface);
             help.transform.position = button.transform.position;
@@ -241,7 +241,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             InputSystem.QueueStateEvent(mouse, here);
             yield return Visible();
             InputSystem.QueueStateEvent(mouse, away);
-            yield return Until(() => Instances<TooltipHelp>().Length == 0);
+            yield return Until(() => Instances<HelpTooltip>().Length == 0);
         }
 
         [UnityTest]
@@ -252,19 +252,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Mouse mouse = AddDevice<Mouse>();
             Config.IsNavigationEnabled = true;
             Config.TooltipDelay = .05f;
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             template.InitialSelection = Button(template, "Button_First", Vector2.left * 150);
             Component target = isSelectable ? Button(template) : Child<Image>(template, "Icon_Help");
-            target.gameObject.AddComponent<UiTooltipTrigger>();
-            Prefab<TooltipHelp>("help");
+            target.gameObject.AddComponent<GuiTooltipTrigger>();
+            Prefab<HelpTooltip>("help");
             StartGui();
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            UiTooltipTrigger trigger = menu.GetComponentInChildren<UiTooltipTrigger>();
-            trigger.Configure<TooltipHelp>();
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
+            GuiTooltipTrigger trigger = menu.GetComponentInChildren<GuiTooltipTrigger>();
+            trigger.Configure<HelpTooltip>();
             yield return null;
             InputSystem.QueueStateEvent(mouse, new MouseState { position = trigger.transform.position });
             yield return Visible();
-            TooltipHelp hover = Instances<TooltipHelp>()[0];
+            HelpTooltip hover = Instances<HelpTooltip>()[0];
             Assert.AreSame(menu.InitialSelection.gameObject, Events.currentSelectedGameObject);
             TouchState state = new() { touchId = 1, phase = TouchPhase.Began, position = trigger.transform.position };
             InputSystem.QueueStateEvent(touch, state);
@@ -272,7 +272,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Visible();
             state.phase = TouchPhase.Ended;
             InputSystem.QueueStateEvent(touch, state);
-            yield return Until(() => Instances<TooltipHelp>().Length == 0);
+            yield return Until(() => Instances<HelpTooltip>().Length == 0);
         }
 
         [UnityTest]
@@ -281,14 +281,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Touchscreen touch = AddDevice<Touchscreen>();
             Config.TooltipDelay = .1f;
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             template.InitialSelection = Button(template, "Button_First", Vector2.left * 150);
-            Child<Image>(Button(template), "Icon_Help").gameObject.AddComponent<UiTooltipTrigger>();
-            Prefab<TooltipHelp>("help");
+            Child<Image>(Button(template), "Icon_Help").gameObject.AddComponent<GuiTooltipTrigger>();
+            Prefab<HelpTooltip>("help");
             StartGui();
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            UiTooltipTrigger trigger = menu.GetComponentInChildren<UiTooltipTrigger>();
-            trigger.Configure<TooltipHelp>();
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
+            GuiTooltipTrigger trigger = menu.GetComponentInChildren<GuiTooltipTrigger>();
+            trigger.Configure<HelpTooltip>();
             yield return null;
             void Touch(int id, TouchPhase phase) => InputSystem.QueueStateEvent(touch,
                 new TouchState { touchId = id, phase = phase, position = trigger.transform.position });
@@ -303,14 +303,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return null;
             yield return Visible();
             Touch(1, TouchPhase.Ended);
-            yield return Until(() => Instances<TooltipHelp>().Length == 0);
+            yield return Until(() => Instances<HelpTooltip>().Length == 0);
         }
 
         [UnityTest]
         public IEnumerator TouchHoldShowsUntilReleaseAndShortTouchCancels()
         {
             Touchscreen touch = AddDevice<Touchscreen>();
-            ScreenMenu menu = OpenMenu();
+            MenuScreen menu = OpenMenu();
             void Touch(TouchPhase phase) => InputSystem.QueueStateEvent(touch,
                 new TouchState { touchId = 1, phase = phase, position = menu.transform.position });
             int taps = 0;
@@ -321,35 +321,35 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Touch(TouchPhase.Ended);
             yield return null;
             Assert.AreEqual(1, taps);
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
             yield return AssertTooltipStaysClosed();
             Touch(TouchPhase.Began);
             yield return Visible();
             Touch(TouchPhase.Ended);
-            yield return Until(() => Instances<TooltipHelp>().Length == 0);
+            yield return Until(() => Instances<HelpTooltip>().Length == 0);
         }
 
         [UnityTest]
         public IEnumerator NavigationSelectionChangesCancelDelayAndCloseShownTooltip()
         {
             Gamepad pad = AddDevice<Gamepad>();
-            ScreenMenu menu = OpenMenu();
+            MenuScreen menu = OpenMenu();
             Gui.IsNavigationEnabled = true;
             yield return null;
             InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.DpadRight));
             yield return null;
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
             InputSystem.QueueStateEvent(pad, new GamepadState());
             yield return null;
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
             yield return Visible();
-            TooltipHelp first = Instances<TooltipHelp>()[0];
+            HelpTooltip first = Instances<HelpTooltip>()[0];
             Assert.AreSame(menu.GetComponentsInChildren<Button>()[1].gameObject, Events.currentSelectedGameObject);
             yield return Press(pad, GamepadButton.DpadLeft);
             Assert.IsTrue(!first);
             yield return Visible();
-            Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
-            yield return Until(() => Instances<TooltipHelp>().Length == 0);
+            Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
+            yield return Until(() => Instances<HelpTooltip>().Length == 0);
         }
 
         [UnityTest]
@@ -357,25 +357,25 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             ControlledLoader loader = new();
-            ScreenMenu menu = OpenMenu(loader);
+            MenuScreen menu = OpenMenu(loader);
             Button button = menu.GetComponentInChildren<Button>();
             MouseState here = new MouseState { position = button.transform.position };
             InputSystem.QueueStateEvent(mouse, here);
             yield return Until(() => loader.Loads.Count == 1);
             button.gameObject.SetActive(false);
             yield return Until(() => loader.Loads[0].Token.IsCancellationRequested);
-            loader.Loads[0].Succeed(Prefab<TooltipHelp>());
+            loader.Loads[0].Succeed(Prefab<HelpTooltip>());
             Assert.AreEqual(1, loader.Loads[0].Releases);
-            Assert.IsEmpty(Instances<TooltipHelp>());
+            Assert.IsEmpty(Instances<HelpTooltip>());
             button.gameObject.SetActive(true);
             InputSystem.QueueStateEvent(mouse, new MouseState { position = Vector2.one });
             yield return null;
             InputSystem.QueueStateEvent(mouse, here);
             yield return Until(() => loader.Loads.Count == 2);
-            loader.Loads[1].Succeed(Prefab<TooltipHelp>());
+            loader.Loads[1].Succeed(Prefab<HelpTooltip>());
             yield return Visible();
             UnityEngine.Object.Destroy(button.gameObject);
-            yield return Until(() => Instances<TooltipHelp>().Length == 0);
+            yield return Until(() => Instances<HelpTooltip>().Length == 0);
         }
 
         [UnityTest]
@@ -383,20 +383,20 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             ControlledLoader loader = new();
-            ScreenMenu menu = OpenMenu(loader);
+            MenuScreen menu = OpenMenu(loader);
             InputSystem.QueueStateEvent(mouse, new MouseState { position = menu.transform.position });
             yield return Until(() => loader.Loads.Count == 1);
-            LogAssert.Expect(LogType.Error, new Regex("TooltipHelp.*help.*offline"));
+            LogAssert.Expect(LogType.Error, new Regex("HelpTooltip.*help.*offline"));
             loader.Loads[0].Fail("offline", 17);
         }
     }
 
     [GuiContent("promptTip")]
-    public sealed class TooltipPrompt : TooltipBase
+    public sealed class PromptTooltip : TooltipBase
     {
-        protected override void OnShow() => Gui.OpenDialogAsync<DialogConfirm, bool>(Gui).Forget();
+        protected override void OnShow() => Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui).Forget();
     }
 
     [GuiContent("help")]
-    public sealed class TooltipHelp : TooltipBase { }
+    public sealed class HelpTooltip : TooltipBase { }
 }

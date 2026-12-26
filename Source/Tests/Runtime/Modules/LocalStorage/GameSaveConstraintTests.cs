@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("ConstraintCheck")]
-    public sealed class GameSaveConstraintTests : StorageTestBase
+    public sealed class GameSaveConstraintTests : StorageFixture
     {
         private const string Slot = "slot";
 

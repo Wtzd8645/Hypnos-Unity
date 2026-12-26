@@ -34,7 +34,7 @@ namespace Blanketmen.Hypnos.Editor.Build
         public IReadOnlyList<string> Tags { get; }
         public List<PlannedAsset> Assets { get; } = new List<PlannedAsset>();
 
-        public BundlingUnit(AssetGroupSettings group, string key, ContentKind kind)
+        public BundlingUnit(AssetGroupConfig group, string key, ContentKind kind)
         {
             GroupName = group.GroupName;
             Key = key;

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("Behavior")]
-    public sealed class StoredDataAccessTests : StorageTestBase
+    public sealed class StoredDataAccessTests : StorageFixture
     {
         private static StoredDataStatus Read<T>(LocalStorageManager manager, bool isProtected, string key, out T value)
         {

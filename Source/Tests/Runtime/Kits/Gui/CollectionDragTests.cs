@@ -19,15 +19,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
 
         private Touchscreen screen;
 
-        private UiPagedScrollView Pages()
+        private GuiPagedScrollView Pages()
         {
             RectTransform root = Viewport("ScrollView_Test");
             for (int i = 0; i < 4; ++i)
             {
                 Button(Child<RectTransform>(root, $"Page_{i}"));
             }
-            UiPagedScrollView pages = root.gameObject.AddComponent<UiPagedScrollView>();
-            pages.Direction = UiPageDirection.TopToBottom;
+            GuiPagedScrollView pages = root.gameObject.AddComponent<GuiPagedScrollView>();
+            pages.Direction = GuiPageDirection.TopToBottom;
             return pages;
         }
 
@@ -60,7 +60,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator TouchDragCancelsScrollAndCanResumeAfterALostRelease([ValueSource(nameof(GridModes))] bool isGrid)
         {
             screen = AddDevice<Touchscreen>();
-            UiCollection view = isGrid ? Collection<UiGrid>() : Collection<UiList>();
+            GuiCollection view = isGrid ? Collection<GuiGrid>() : Collection<GuiList>();
             view.ResetCount(100);
             yield return null;
             yield return Touch(1, 0, TouchPhase.Began);
@@ -87,7 +87,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator PageSettlesAfterALostReleaseAndTheNextDragCanTurnOnePage()
         {
             screen = AddDevice<Touchscreen>();
-            UiPagedScrollView pages = Pages();
+            GuiPagedScrollView pages = Pages();
             yield return null;
             yield return Touch(1, 0, TouchPhase.Began);
             yield return Touch(1, 30, TouchPhase.Moved);
@@ -106,7 +106,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator TapDuringPageChangeStillSettlesOnTheRequestedPageWithOneNotification()
         {
-            UiPagedScrollView pages = Pages();
+            GuiPagedScrollView pages = Pages();
             int changes = 0;
             pages.PageChanged += _ => ++changes;
             yield return Point(Vector2.zero);

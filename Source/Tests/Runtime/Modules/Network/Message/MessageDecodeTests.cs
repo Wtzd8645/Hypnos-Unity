@@ -91,8 +91,8 @@ namespace Blanketmen.Hypnos.Tests.Network
                 }
             };
             RejectingCodec codec = new RejectingCodec(false);
-            TcpOptions options = new TcpOptions { MaxConnections = 1, MaxFrameSize = 7 };
-            using MessageServerProbe probe = new MessageServerProbe(frames, codec, options);
+            TcpConfig config = new TcpConfig { MaxConnections = 1, MaxFrameSize = 7 };
+            using MessageServerProbe probe = new MessageServerProbe(frames, codec, config);
             ConnectionHandle old = probe.Connect(first);
             NetworkStream stream = first.GetStream();
             stream.Write(new byte[] { 1, 88, 1, 66 });

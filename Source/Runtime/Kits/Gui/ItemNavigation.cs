@@ -6,7 +6,7 @@ namespace Blanketmen.Hypnos.Gui
 {
     internal sealed class ItemNavigation : MonoBehaviour, IUpdateSelectedHandler, IMoveHandler
     {
-        internal UiCollection Owner;
+        internal GuiCollection Owner;
         internal RectTransform Item;
         internal Selectable Control;
 
@@ -26,7 +26,7 @@ namespace Blanketmen.Hypnos.Gui
                 return;
             }
 
-            Vector2 move = UiNavigation.Move(EventSystem.current);
+            Vector2 move = GuiNavigation.Move(EventSystem.current);
             bool isHorizontal = Mathf.Abs(move.x) > Mathf.Abs(move.y);
             if (move == Vector2.zero)
             {

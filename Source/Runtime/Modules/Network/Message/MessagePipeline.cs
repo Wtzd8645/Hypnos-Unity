@@ -25,7 +25,7 @@ namespace Blanketmen.Hypnos.Network
 
             maxHeaderSize = frameCodec.MaxHeaderSize;
             maxTrailerSize = frameCodec.MaxTrailerSize;
-            if (maxHeaderSize < 0 || maxTrailerSize < 0 || (long)maxHeaderSize + owner.MaxFrameSize + maxTrailerSize > TcpOptions.MaxBufferSize)
+            if (maxHeaderSize < 0 || maxTrailerSize < 0 || (long)maxHeaderSize + owner.MaxFrameSize + maxTrailerSize > TcpConfig.MaxBufferSize)
             {
                 throw new ArgumentOutOfRangeException(nameof(frameCodec),
                     "Header and trailer limits must be nonnegative and fit alongside the maximum payload.");

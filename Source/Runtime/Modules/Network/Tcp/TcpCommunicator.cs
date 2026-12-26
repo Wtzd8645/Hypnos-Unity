@@ -24,8 +24,8 @@ namespace Blanketmen.Hypnos.Network
         private bool hasInvalidWaitingPayloads;
 
         internal object Gate { get; } = new object();
-        internal TcpOptions Options { get; }
-        internal int MaxFrameSize => Options.MaxFrameSize;
+        internal TcpConfig Config { get; }
+        internal int MaxFrameSize => Config.MaxFrameSize;
         internal abstract int ReceiveCapacity { get; }
         internal int SessionCount => sessions.Count;
         internal int WaitingListenerStops { get; private set; }
@@ -34,11 +34,11 @@ namespace Blanketmen.Hypnos.Network
         // The FIFO itself may have already removed the item while waiting for Gate.
         internal int AdmittedEvents { get; private set; }
 
-        internal TcpCommunicator(TcpOptions options, bool isServer, bool isStream)
-            : base(options.MaxPendingEvents, options.MaxEventsPerUpdate)
+        internal TcpCommunicator(TcpConfig config, bool isServer, bool isStream)
+            : base(config.MaxPendingEvents, config.MaxEventsPerUpdate)
         {
-            Options = options.Snapshot(isServer, isStream);
-            individual = Options.PerConnection ?? Options;
+            Config = config.Snapshot(isServer, isStream);
+            individual = Config.PerConnection ?? Config;
         }
 
         internal abstract bool PumpEndpoint();
@@ -49,7 +49,7 @@ namespace Blanketmen.Hypnos.Network
 
         internal IncomingFrame InspectStream(int count)
         {
-            int length = Math.Min(count, Math.Min(Options.MaxPendingReceiveBytes, individual.MaxPendingReceiveBytes));
+            int length = Math.Min(count, Math.Min(Config.MaxPendingReceiveBytes, individual.MaxPendingReceiveBytes));
             return new IncomingFrame(FrameStatus.Complete, length, 0, length);
         }
 
@@ -126,7 +126,7 @@ namespace Blanketmen.Hypnos.Network
 
         internal void Establish(Socket socket, ConnectionHandle handle)
         {
-            TcpSession session = new TcpSession(socket, handle, ReceiveCapacity, individual, Options.DisconnectTimeout);
+            TcpSession session = new TcpSession(socket, handle, ReceiveCapacity, individual, Config.DisconnectTimeout);
             sessions.Add(handle, session);
             Post(new TcpEvent(TcpEventKind.Connected, session));
         }
@@ -152,10 +152,10 @@ namespace Blanketmen.Hypnos.Network
             {
                 if (!TryGetSendTargetLocked(handle, target, out TcpSession session))
                     return SendResult.NotConnected;
-                if (bytes.Length > TcpOptions.MaxBufferSize || bytes.Length > Options.MaxPendingSendBytes ||
+                if (bytes.Length > TcpConfig.MaxBufferSize || bytes.Length > Config.MaxPendingSendBytes ||
                     bytes.Length > individual.MaxPendingSendBytes)
                     return SendResult.TooLarge;
-                if (pendingSends >= Options.MaxPendingSends || bytes.Length > Options.MaxPendingSendBytes - pendingSendBytes ||
+                if (pendingSends >= Config.MaxPendingSends || bytes.Length > Config.MaxPendingSendBytes - pendingSendBytes ||
                     !session.HasSendCapacity(bytes.Length))
                     return SendResult.Busy;
                 // No bytes need a writable socket or an entry retained past this call.
@@ -364,7 +364,7 @@ namespace Blanketmen.Hypnos.Network
             TcpSession session = evt.session;
             int length = evt.frame.Length;
             if (session != null && (!session.CanAdmit(length) ||
-                length > Options.MaxPendingReceiveBytes - pendingReceiveBytes)) return false;
+                length > Config.MaxPendingReceiveBytes - pendingReceiveBytes)) return false;
             if (evt.kind == TcpEventKind.Payload)
             {
                 evt.payload = session.CopyPayload(evt.frame);

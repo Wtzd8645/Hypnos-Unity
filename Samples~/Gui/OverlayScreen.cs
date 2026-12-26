@@ -9,11 +9,11 @@ namespace Blanketmen.Hypnos.Samples.Gui
     {
         [SerializeField] private GameObject commands;
         [SerializeField] private GameObject positions;
-        [SerializeField] private UiButton windows;
-        [SerializeField] private UiButton menu;
-        [SerializeField] private UiButton[] corners;
-        [SerializeField] private UiButton back;
-        [SerializeField] private UiText feedback;
+        [SerializeField] private GuiButton windows;
+        [SerializeField] private GuiButton menu;
+        [SerializeField] private GuiButton[] corners;
+        [SerializeField] private GuiButton back;
+        [SerializeField] private GuiText feedback;
 
         protected override void OnInitialize()
         {

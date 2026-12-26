@@ -84,7 +84,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator PlayingParticlesLetTheButtonBehindHandleClicks()
         {
             Button button = AddButton(root.transform, "Button_Back");
-            UiParticle particle = EffectTemplates.Create<UiParticle>(root.transform);
+            GuiParticle particle = EffectTemplates.Create<GuiParticle>(root.transform);
             particle.raycastTarget = true;
             ParticleSystem system = particle.GetComponent<ParticleSystem>();
             system.Play();
@@ -95,8 +95,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
         private IEnumerator CheckMask(bool isInverse)
         {
             Button back = AddButton(root.transform, "Button_Back");
-            UiShapeMask effect = isInverse ? EffectTemplates.Create<UiInverseMask>(root.transform)
-                : EffectTemplates.Create<UiSoftMask>(root.transform);
+            GuiShapeMask effect = isInverse ? EffectTemplates.Create<GuiInverseMask>(root.transform)
+                : EffectTemplates.Create<GuiSoftMask>(root.transform);
             RectTransform mask = (RectTransform)effect.transform;
             mask.sizeDelta = new Vector2(60, 30);
             mask.localScale = new Vector3(2, 1, 1);

@@ -7,7 +7,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioPauseTests : AudioTestFixture
+    public sealed class AudioPauseTests : AudioFixture
     {
         [Test]
         public void PausingFreezesBothFadesUntilResumed()

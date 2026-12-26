@@ -18,11 +18,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator BackSucceedsForCloseButCancelsChoiceAndRejectsLateResponse()
         {
             Keyboard keyboard = AddDevice<Keyboard>();
-            Prefab<DialogConfirm>("confirm").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
+            Prefab<ConfirmDialog>("confirm").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
             StartGui();
-            UniTask<GuiResult<DialogConfirm>> opening = Gui.OpenDialogAsync<DialogConfirm, bool>(Gui, true);
+            UniTask<GuiResult<ConfirmDialog>> opening = Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui, true);
             yield return Until(() => opening.Status.IsCompleted());
-            DialogConfirm dialog = Success(opening);
+            ConfirmDialog dialog = Success(opening);
             UniTask<GuiResult> close = dialog.WaitForCloseAsync();
             UniTask<GuiResult<bool>> choice = dialog.WaitAsync();
             yield return Press(keyboard, Key.Escape);
@@ -41,12 +41,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator CancelingCombinedRequestInterruptsCloseUnlessChoiceWasCommitted(
             [ValueSource(nameof(Choices))] bool hasChoice)
         {
-            Prefab<DialogPrompt>("prompt").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
+            Prefab<PromptDialog>("prompt").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
             StartGui();
             using CancellationTokenSource token = new();
-            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<DialogPrompt, int>(Gui, cancellationToken: token.Token);
-            yield return Until(() => Gui.FocusedInterface is DialogPrompt);
-            DialogPrompt dialog = (DialogPrompt)Gui.FocusedInterface;
+            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<PromptDialog, int>(Gui, cancellationToken: token.Token);
+            yield return Until(() => Gui.FocusedInterface is PromptDialog);
+            PromptDialog dialog = (PromptDialog)Gui.FocusedInterface;
             UniTask<GuiResult> close = dialog.WaitForCloseAsync();
             if (hasChoice)
             {
@@ -73,19 +73,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ParameterlessInterfacesSupportOwnershipAndBothChoiceOperations()
         {
-            Prefab<HudHints>("hints");
-            Prefab<ScreenMenu>("menu");
-            Prefab<DialogConfirm>("confirm");
+            Prefab<HintsHud>("hints");
+            Prefab<MenuScreen>("menu");
+            Prefab<ConfirmDialog>("confirm");
             StartGui();
-            HudHints hints = Success(Gui.OpenHudAsync<HudHints>(Gui));
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            HintsHud hints = Success(Gui.OpenHudAsync<HintsHud>(Gui));
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
             Assert.IsFalse(hints.GetComponent<Canvas>().enabled);
-            DialogConfirm first = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(menu));
+            ConfirmDialog first = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(menu));
             UniTask<GuiResult<bool>> wait = first.WaitAsync();
             first.Confirm();
             yield return Until(() => wait.Status.IsCompleted());
             Assert.IsTrue(Success(wait));
-            UniTask<GuiResult<bool>> combined = Gui.OpenAndWaitAsync<DialogConfirm, bool>(menu);
+            UniTask<GuiResult<bool>> combined = Gui.OpenAndWaitAsync<ConfirmDialog, bool>(menu);
             UniTask close = menu.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, combined.GetAwaiter().GetResult().Status);
@@ -95,14 +95,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator LaterDialogsStayInFrontAndIndependentWaitersSeeCommittedChoiceAfterClose()
         {
-            Prefab<HudMeter>("meter");
-            Prefab<DialogPrompt>("prompt");
+            Prefab<MeterHud>("meter");
+            Prefab<PromptDialog>("prompt");
             StartGui();
-            HudMeter hud = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 1));
-            DialogPrompt first = Success(Gui.OpenDialogAsync<DialogPrompt, int>(Gui));
-            DialogPrompt second = Success(Gui.OpenDialogAsync<DialogPrompt, int>(hud, true));
-            DialogPrompt third = Success(Gui.OpenDialogAsync<DialogPrompt, int>(Gui));
-            DialogPrompt fourth = Success(Gui.OpenDialogAsync<DialogPrompt, int>(hud));
+            MeterHud hud = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 1));
+            PromptDialog first = Success(Gui.OpenDialogAsync<PromptDialog, int>(Gui));
+            PromptDialog second = Success(Gui.OpenDialogAsync<PromptDialog, int>(hud, true));
+            PromptDialog third = Success(Gui.OpenDialogAsync<PromptDialog, int>(Gui));
+            PromptDialog fourth = Success(Gui.OpenDialogAsync<PromptDialog, int>(hud));
             Assert.IsFalse(first.CanCloseOnBack);
             Assert.IsTrue(second.CanCloseOnBack);
             Assert.Greater(second.GetComponent<Canvas>().sortingOrder, first.GetComponent<Canvas>().sortingOrder);
@@ -132,12 +132,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator CancelingDuringEntranceAfterCloseWithoutChoiceDoesNotWaitForExit()
         {
-            ControlledTransition template = Prefab<DialogPrompt>("prompt").gameObject.AddComponent<ControlledTransition>();
+            ControlledTransition template = Prefab<PromptDialog>("prompt").gameObject.AddComponent<ControlledTransition>();
             template.shouldHoldEntrance = template.shouldHoldExit = true;
             StartGui();
             using CancellationTokenSource token = new();
-            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<DialogPrompt, int>(Gui, cancellationToken: token.Token);
-            DialogPrompt dialog = Instances<DialogPrompt>()[0];
+            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<PromptDialog, int>(Gui, cancellationToken: token.Token);
+            PromptDialog dialog = Instances<PromptDialog>()[0];
             ControlledTransition motion = dialog.GetComponent<ControlledTransition>();
             Assert.AreEqual(1, motion.Entrances);
             UniTask close = dialog.CloseAsync();
@@ -153,11 +153,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ChoosingDuringEntranceSurvivesCombinedCancellation()
         {
-            Prefab<DialogPrompt>("prompt").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<PromptDialog>("prompt").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui();
             using CancellationTokenSource token = new();
-            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<DialogPrompt, int>(Gui, false, token.Token);
-            DialogPrompt instance = Instances<DialogPrompt>()[0];
+            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<PromptDialog, int>(Gui, false, token.Token);
+            PromptDialog instance = Instances<PromptDialog>()[0];
             instance.Submit(37);
             token.Cancel();
             yield return Until(() => combined.Status.IsCompleted());
@@ -170,25 +170,25 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             ControlledLoader loader = new ControlledLoader();
             StartGui(loader);
-            UniTask<GuiResult<int>> failed = Gui.OpenAndWaitAsync<DialogPrompt, int>(Gui);
+            UniTask<GuiResult<int>> failed = Gui.OpenAndWaitAsync<PromptDialog, int>(Gui);
             loader.Loads[0].Fail("missing", 17);
             GuiFailure failure = failed.GetAwaiter().GetResult().Failure;
-            Assert.AreEqual(typeof(DialogPrompt), failure.InterfaceType);
+            Assert.AreEqual(typeof(PromptDialog), failure.InterfaceType);
             Assert.AreEqual("prompt", failure.ContentId);
             Assert.AreEqual(17, failure.LoaderReason);
 
             using CancellationTokenSource first = new();
-            UniTask<GuiResult<int>> canceled = Gui.OpenAndWaitAsync<DialogPrompt, int>(Gui, false, first.Token);
-            loader.Loads[1].Succeed(Prefab<DialogPrompt>());
-            Assert.AreEqual(1, Instances<DialogPrompt>().Length);
+            UniTask<GuiResult<int>> canceled = Gui.OpenAndWaitAsync<PromptDialog, int>(Gui, false, first.Token);
+            loader.Loads[1].Succeed(Prefab<PromptDialog>());
+            Assert.AreEqual(1, Instances<PromptDialog>().Length);
             first.Cancel();
             yield return Until(() => canceled.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, canceled.GetAwaiter().GetResult().Status);
-            Assert.IsEmpty(Instances<DialogPrompt>());
+            Assert.IsEmpty(Instances<PromptDialog>());
 
             using CancellationTokenSource second = new();
-            UniTask<GuiResult<int>> chosen = Gui.OpenAndWaitAsync<DialogPrompt, int>(Gui, true, second.Token);
-            Instances<DialogPrompt>()[0].Submit(12);
+            UniTask<GuiResult<int>> chosen = Gui.OpenAndWaitAsync<PromptDialog, int>(Gui, true, second.Token);
+            Instances<PromptDialog>()[0].Submit(12);
             second.Cancel();
             yield return Until(() => chosen.Status.IsCompleted());
             Assert.AreEqual(12, Success(chosen));
@@ -197,32 +197,32 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator EitherOpeningOperationDeliversTheParameterToTheDialog()
         {
-            Prefab<DialogEcho>("echo");
+            Prefab<EchoDialog>("echo");
             StartGui();
-            UniTask<GuiResult<DialogEcho>> opening = Gui.OpenDialogAsync<DialogEcho, int, int>(Gui, 3);
+            UniTask<GuiResult<EchoDialog>> opening = Gui.OpenDialogAsync<EchoDialog, int, int>(Gui, 3);
             yield return Until(() => opening.Status.IsCompleted());
-            DialogEcho dialog = Success(opening);
+            EchoDialog dialog = Success(opening);
             UniTask<GuiResult<int>> choice = dialog.WaitAsync();
             dialog.Reply();
             yield return Until(() => choice.Status.IsCompleted());
             Assert.AreEqual(3, Success(choice));
 
-            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<DialogEcho, int, int>(Gui, 5);
-            yield return Until(() => Instances<DialogEcho>().Length == 1);
-            Instances<DialogEcho>()[0].Reply();
+            UniTask<GuiResult<int>> combined = Gui.OpenAndWaitAsync<EchoDialog, int, int>(Gui, 5);
+            yield return Until(() => Instances<EchoDialog>().Length == 1);
+            Instances<EchoDialog>()[0].Reply();
             yield return Until(() => combined.Status.IsCompleted());
             Assert.AreEqual(5, Success(combined));
         }
     }
 
     [GuiContent("prompt")]
-    public sealed class DialogPrompt : DialogBase<int>
+    public sealed class PromptDialog : DialogBase<int>
     {
         public void Submit(int choice) => Choose(choice);
     }
 
     [GuiContent("echo")]
-    public sealed class DialogEcho : DialogBase<int, int>
+    public sealed class EchoDialog : DialogBase<int, int>
     {
         private int parameter;
 
@@ -232,13 +232,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("hints")]
-    public sealed class HudHints : HudBase { }
+    public sealed class HintsHud : HudBase { }
 
     [GuiContent("menu")]
-    public sealed class ScreenMenu : ScreenBase { }
+    public sealed class MenuScreen : ScreenBase { }
 
     [GuiContent("confirm")]
-    public sealed class DialogConfirm : DialogBase<bool>
+    public sealed class ConfirmDialog : DialogBase<bool>
     {
         public void Confirm() => Choose(true);
     }

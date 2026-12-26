@@ -6,8 +6,8 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("Scale")]
     public sealed class ScaleDialog : DialogBase<bool>
     {
-        [SerializeField] private UiButton confirm;
-        [SerializeField] private UiButton decline;
+        [SerializeField] private GuiButton confirm;
+        [SerializeField] private GuiButton decline;
 
         protected override void OnInitialize()
         {

@@ -20,25 +20,25 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             Gamepad pad = AddDevice<Gamepad>();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             Button(template, "Button_First", Vector2.left * 150);
             Button(template, "Button_Next");
             TMP_InputField input = InputField(template);
             input.textViewport.gameObject.AddComponent<RectMask2D>();
             ((RectTransform)input.transform).anchoredPosition = Vector2.left * 300;
-            Prefab<WindowSettings>("settings");
+            Prefab<SettingsWindow>("settings");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
             Button[] buttons = screen.GetComponentsInChildren<Button>();
             TMP_InputField field = screen.GetComponentInChildren<TMP_InputField>();
             int clicks = 0;
             buttons[0].onClick.AddListener(() => ++clicks);
-            WindowSettings window = Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 1));
+            SettingsWindow window = Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 1));
             ((RectTransform)window.transform).anchoredPosition = Vector2.right * 160;
             yield return UseScreen(1);
             yield return ClickAt(mouse, field.transform.position);
             yield return Until(() => field.isFocused && Gui.IsEnteringText);
-            Assert.AreSame(window, Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 2, isBlocking: true)));
+            Assert.AreSame(window, Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 2, isBlocking: true)));
             Assert.IsFalse(field.isFocused);
             yield return ClickAt(mouse, buttons[0].transform.position);
             yield return Press(pad, GamepadButton.DpadRight);
@@ -48,7 +48,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.IsNull(Events.currentSelectedGameObject);
             Assert.AreEqual(1, clicks);
 
-            Assert.AreSame(window, Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 3, isBlocking: false)));
+            Assert.AreSame(window, Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 3, isBlocking: false)));
             yield return UseScreen(2);
             yield return ClickAt(mouse, field.transform.position);
             yield return Until(() => field.isFocused && Gui.IsEnteringText);
@@ -69,16 +69,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             Gamepad pad = AddDevice<Gamepad>();
-            Button(Prefab<WindowPanel>("panel"));
-            ControlledTransition template = Prefab<WindowSettings>("settings").gameObject.AddComponent<ControlledTransition>();
+            Button(Prefab<PanelWindow>("panel"));
+            ControlledTransition template = Prefab<SettingsWindow>("settings").gameObject.AddComponent<ControlledTransition>();
             template.shouldHoldEntrance = template.shouldHoldExit = true;
             StartGui();
-            WindowPanel behind = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            PanelWindow behind = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             int clicks = 0;
             behind.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
             Assert.IsFalse(Gui.IsBlocking);
-            UniTask<GuiResult<WindowSettings>> pending = Gui.OpenWindowAsync<WindowSettings, int>(Gui, 1, isBlocking: true);
-            WindowSettings window = Instances<WindowSettings>()[0];
+            UniTask<GuiResult<SettingsWindow>> pending = Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 1, isBlocking: true);
+            SettingsWindow window = Instances<SettingsWindow>()[0];
             ((RectTransform)window.transform).anchoredPosition = Vector2.right * 160;
             ControlledTransition motion = window.GetComponent<ControlledTransition>();
             yield return CheckBlocked();
@@ -115,24 +115,24 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Mouse mouse = AddDevice<Mouse>();
             Keyboard keyboard = AddDevice<Keyboard>();
             ControlledLoader loader = new();
-            Prefab<WindowPanel>("panel");
+            Prefab<PanelWindow>("panel");
             StartGui(loader);
-            WindowPanel owner = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            UniTask<GuiResult<WindowSettings>> first = Gui.OpenWindowAsync<WindowSettings, int>(
+            PanelWindow owner = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            UniTask<GuiResult<SettingsWindow>> first = Gui.OpenWindowAsync<SettingsWindow, int>(
                 owner, 1, isBlocking: true, canCloseOnBack: false);
             using CancellationTokenSource second = new();
-            UniTask<GuiResult<WindowSettings>> canceled = Gui.OpenWindowAsync<WindowSettings, int>(
+            UniTask<GuiResult<SettingsWindow>> canceled = Gui.OpenWindowAsync<SettingsWindow, int>(
                 Gui, 2, cancellationToken: second.Token);
             second.Cancel();
             Assert.AreEqual(GuiStatus.Canceled, canceled.GetAwaiter().GetResult().Status);
-            WindowSettings template = Prefab<WindowSettings>();
+            SettingsWindow template = Prefab<SettingsWindow>();
             template.gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             loader.Loads[0].Succeed(template);
-            WindowSettings window = Instances<WindowSettings>()[0];
+            SettingsWindow window = Instances<SettingsWindow>()[0];
             Assert.AreEqual(1, window.Number);
             Assert.IsTrue(Gui.IsBlocking);
             using CancellationTokenSource third = new();
-            UniTask<GuiResult<WindowSettings>> next = Gui.OpenWindowAsync<WindowSettings, int>(
+            UniTask<GuiResult<SettingsWindow>> next = Gui.OpenWindowAsync<SettingsWindow, int>(
                 Gui, 3, cancellationToken: third.Token);
             Assert.AreEqual(3, window.Number);
             Assert.IsFalse(Gui.IsBlocking);
@@ -147,7 +147,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.IsTrue(window && owner);
             yield return ClickAt(mouse, Vector2.one);
             Assert.IsTrue(Gui.IsMouseOverGui);
-            Success(Gui.OpenWindowAsync<WindowSettings, int>(owner, 4));
+            Success(Gui.OpenWindowAsync<SettingsWindow, int>(owner, 4));
             Assert.IsFalse(Gui.IsBlocking);
             yield return null;
             Assert.IsFalse(Gui.IsMouseOverGui);
@@ -160,11 +160,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator CancelingDuringReopenCancelsOnlyTheResultAndAppliesAllSettings()
         {
             Keyboard keyboard = AddDevice<Keyboard>();
-            Prefab<WindowSettings>("settings");
-            Prefab<WindowPanel>("panel");
+            Prefab<SettingsWindow>("settings");
+            Prefab<PanelWindow>("panel");
             StartGui();
-            WindowSettings window = Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 1));
-            WindowPanel owner = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            SettingsWindow window = Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 1));
+            PanelWindow owner = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             Assert.Less(Order(window), Order(owner));
             using CancellationTokenSource token = new();
             int deliveries = 0;
@@ -173,7 +173,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
                 ++deliveries;
                 token.Cancel();
             };
-            UniTask<GuiResult<WindowSettings>> canceled = Gui.OpenWindowAsync<WindowSettings, int>(
+            UniTask<GuiResult<SettingsWindow>> canceled = Gui.OpenWindowAsync<SettingsWindow, int>(
                 owner, 2, isBlocking: true, canCloseOnBack: false, cancellationToken: token.Token);
             Assert.AreEqual(GuiStatus.Canceled, canceled.GetAwaiter().GetResult().Status);
             Assert.AreEqual(1, deliveries);
@@ -192,12 +192,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator SameWindowRemainsDraggableWhenBlockingChanges()
         {
             Mouse mouse = AddDevice<Mouse>();
-            WindowSettings template = Prefab<WindowSettings>("settings");
-            Child<Image>(template, "Handle_Move").gameObject.AddComponent<UiWindowDrag>();
+            SettingsWindow template = Prefab<SettingsWindow>("settings");
+            Child<Image>(template, "Handle_Move").gameObject.AddComponent<GuiWindowDrag>();
             StartGui();
-            WindowSettings window = Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 1));
+            SettingsWindow window = Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 1));
             yield return Drag(Vector2.right);
-            Assert.AreSame(window, Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 2, isBlocking: true)));
+            Assert.AreSame(window, Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 2, isBlocking: true)));
             yield return Drag(Vector2.left);
 
             IEnumerator Drag(Vector2 direction)
@@ -222,21 +222,21 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             Keyboard keyboard = AddDevice<Keyboard>();
-            WindowPanel template = Prefab<WindowPanel>("panel");
+            PanelWindow template = Prefab<PanelWindow>("panel");
             template.gameObject.AddComponent<Image>().raycastTarget = false;
             ControlledTransition transition = template.gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldEntrance = transition.shouldHoldExit = true;
             StartGui();
-            UniTask<GuiResult<WindowPanel>> opening = Gui.OpenWindowAsync<WindowPanel>(Gui);
+            UniTask<GuiResult<PanelWindow>> opening = Gui.OpenWindowAsync<PanelWindow>(Gui);
             yield return Press(keyboard, Key.Escape);
             Assert.IsFalse(opening.Status.IsCompleted());
-            Instances<WindowPanel>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<PanelWindow>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => opening.Status.IsCompleted());
-            WindowPanel first = Success(opening);
+            PanelWindow first = Success(opening);
             transition.shouldHoldEntrance = false;
-            opening = Gui.OpenWindowAsync<WindowPanel>(Gui);
+            opening = Gui.OpenWindowAsync<PanelWindow>(Gui);
             yield return Until(() => opening.Status.IsCompleted());
-            WindowPanel second = Success(opening);
+            PanelWindow second = Success(opening);
             ((RectTransform)second.transform).anchoredPosition = Vector2.right * 140;
             yield return Click(mouse);
             Assert.AreSame(first, Gui.FocusedInterface);
@@ -253,15 +253,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             Gamepad pad = AddDevice<Gamepad>();
-            Button(Prefab<WindowPanel>("panel"));
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            Button(Prefab<PanelWindow>("panel"));
+            MenuScreen template = Prefab<MenuScreen>("menu");
             Button(template, "Button_Left", Vector2.left * 240);
             Button(template, "Button_Right", Vector2.left * 125);
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowPanel first = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            WindowPanel second = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            WindowPanel third = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            PanelWindow first = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            PanelWindow second = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            PanelWindow third = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             ((RectTransform)second.transform).anchoredPosition = Vector2.right * 60;
             ((RectTransform)third.transform).anchoredPosition = Vector2.right * 90;
             int presses = 0;
@@ -283,5 +283,5 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("panel", AllowsMultiple = true)]
-    public sealed class WindowPanel : WindowBase { }
+    public sealed class PanelWindow : WindowBase { }
 }

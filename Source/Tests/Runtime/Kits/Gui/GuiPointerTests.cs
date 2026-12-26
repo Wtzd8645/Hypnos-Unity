@@ -28,9 +28,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
             GameObject world = new GameObject("World", typeof(BoxCollider));
             world.transform.SetParent(Events.transform);
             Physics.SyncTransforms();
-            Prefab<HudHints>("hints");
+            Prefab<HintsHud>("hints");
             StartGui();
-            Success(Gui.OpenHudAsync<HudHints>(Gui));
+            Success(Gui.OpenHudAsync<HintsHud>(Gui));
             InputSystem.QueueStateEvent(mouse, new MouseState { position = center });
             InputSystem.QueueStateEvent(screen, new TouchState { touchId = 11, position = center, phase = TouchPhase.Began });
             yield return null;
@@ -48,23 +48,23 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Mouse mouse = AddDevice<Mouse>();
             Touchscreen touch = AddDevice<Touchscreen>();
             Vector2 center = new Vector2(Screen.width, Screen.height) * .5f;
-            ControlledTransition motion = Prefab<WindowPanel>("panel").gameObject.AddComponent<ControlledTransition>();
+            ControlledTransition motion = Prefab<PanelWindow>("panel").gameObject.AddComponent<ControlledTransition>();
             motion.shouldHoldEntrance = motion.shouldHoldExit = true;
             StartGui();
-            UniTask<GuiResult<WindowPanel>> opening = Gui.OpenWindowAsync<WindowPanel>(Gui);
+            UniTask<GuiResult<PanelWindow>> opening = Gui.OpenWindowAsync<PanelWindow>(Gui);
             InputSystem.QueueStateEvent(mouse, new MouseState { position = center });
             InputSystem.QueueStateEvent(touch, new TouchState { touchId = 7, position = center, phase = TouchPhase.Began });
             yield return null;
             yield return null;
             Assert.IsFalse(opening.Status.IsCompleted());
             Assert.IsTrue(Gui.IsMouseOverGui && Gui.IsTouchOverGui(7));
-            Instances<WindowPanel>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<PanelWindow>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => opening.Status.IsCompleted());
             UniTask closing = Success(opening).CloseAsync();
             yield return null;
             Assert.IsFalse(closing.Status.IsCompleted());
             Assert.IsTrue(Gui.IsMouseOverGui && Gui.IsTouchOverGui(7));
-            Instances<WindowPanel>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<PanelWindow>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => closing.Status.IsCompleted());
             yield return null;
             Assert.IsFalse(Gui.IsMouseOverGui || Gui.IsTouchOverGui(7));
@@ -77,8 +77,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Touchscreen screen = AddDevice<Touchscreen>();
             Vector2 center = new Vector2(Screen.width, Screen.height) * 0.5f;
             Vector2 corner = Vector2.one * 5;
-            Button(Prefab<HudHints>("hints"));
-            Prefab<ScreenMenu>("menu");
+            Button(Prefab<HintsHud>("hints"));
+            Prefab<MenuScreen>("menu");
             StartGui();
 
             void Move(Vector2 position, Vector2 other, TouchPhase phase)
@@ -97,14 +97,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Move(center, corner, TouchPhase.Began);
             yield return null;
             Check(false, false);
-            HudHints hud = Success(Gui.OpenHudAsync<HudHints>(Gui));
+            HintsHud hud = Success(Gui.OpenHudAsync<HintsHud>(Gui));
             Canvas.ForceUpdateCanvases();
             yield return null;
             Check(true, false);
             Move(corner, center, TouchPhase.Moved);
             yield return null;
             Check(false, true);
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
             Assert.IsTrue(Gui.IsBlocking);
             Check(false, true);
             Assert.IsFalse(hud.GetComponent<Canvas>().enabled);

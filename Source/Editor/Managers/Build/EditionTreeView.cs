@@ -8,11 +8,11 @@ namespace Blanketmen.Hypnos.Editor.Build
 {
     internal class EditionTreeView : TreeView
     {
-        private BuildEditor buildEditor;
+        private BuildConfigWindow window;
         private int itemId;
         private TreeViewItem abRootItem;
 
-        public EditionTreeView(TreeViewState state, BuildEditor editor) : base(state)
+        public EditionTreeView(TreeViewState state, BuildConfigWindow window) : base(state)
         {
             showBorder = true;
             abRootItem = new TreeViewItem()
@@ -22,7 +22,7 @@ namespace Blanketmen.Hypnos.Editor.Build
                 depth = -1,
                 parent = null
             };
-            buildEditor = editor;
+            this.window = window;
         }
 
         public int FetchItemId()
@@ -90,7 +90,7 @@ namespace Blanketmen.Hypnos.Editor.Build
         {
             if (FindItem(args.itemID, abRootItem) is EditionItem item)
             {
-                buildEditor.OnEditionItemRename(item, args.newName);
+                window.OnEditionItemRename(item, args.newName);
             }
         }
 
@@ -103,12 +103,12 @@ namespace Blanketmen.Hypnos.Editor.Build
         {
             if (selectedIds == null || selectedIds.Count == 0)
             {
-                buildEditor.OnEditionItemSelected(null);
+                window.OnEditionItemSelected(null);
                 return;
             }
 
             EditionItem item = FindItem(selectedIds[0], abRootItem) as EditionItem;
-            buildEditor.OnEditionItemSelected(item);
+            window.OnEditionItemSelected(item);
         }
 
         public void AddEditionItem(EditionConfig data)

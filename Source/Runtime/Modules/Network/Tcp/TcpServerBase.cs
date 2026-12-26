@@ -23,8 +23,8 @@ namespace Blanketmen.Hypnos.Network
             }
         }
 
-        internal TcpServerBase(TcpOptions options, bool isStream = false)
-            : base(options, true, isStream) { }
+        internal TcpServerBase(TcpConfig config, bool isStream = false)
+            : base(config, true, isStream) { }
 
         public bool Listen(IPAddress localAddress, int port) => Listen(localAddress, port, out _);
 
@@ -38,7 +38,7 @@ namespace Blanketmen.Hypnos.Network
                 if (listener != null) return false;
                 error = SocketError.InvalidArgument;
                 if (localAddress == null || port < 0 || port > IPEndPoint.MaxPort) return false;
-                if (Options.IsDualMode && !localAddress.Equals(IPAddress.IPv6Any)) return false;
+                if (Config.IsDualMode && !localAddress.Equals(IPAddress.IPv6Any)) return false;
 
                 error = SocketError.NoBufferSpaceAvailable;
                 if (WaitingListenerStops >= MaxPendingEvents) return false;
@@ -49,11 +49,11 @@ namespace Blanketmen.Hypnos.Network
                     socket = new Socket(localAddress.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
                     if (localAddress.AddressFamily == AddressFamily.InterNetworkV6)
                     {
-                        socket.DualMode = Options.IsDualMode;
+                        socket.DualMode = Config.IsDualMode;
                     }
                     socket.Blocking = false;
                     socket.Bind(new IPEndPoint(localAddress, port));
-                    socket.Listen(Options.MaxConnections);
+                    socket.Listen(Config.MaxConnections);
                     listener = socket;
                     error = SocketError.Success;
                     WakeWorker();
@@ -95,7 +95,7 @@ namespace Blanketmen.Hypnos.Network
             try
             {
                 // Continue monitoring the listener even while admission is paused.
-                if (!listener.Poll(0, SelectMode.SelectRead) || SessionCount >= Options.MaxConnections ||
+                if (!listener.Poll(0, SelectMode.SelectRead) || SessionCount >= Config.MaxConnections ||
                     AdmittedEvents >= MaxPendingEvents) return true;
 
                 accepted = listener.Accept();

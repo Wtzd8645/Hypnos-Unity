@@ -55,7 +55,7 @@ namespace Blanketmen.Hypnos.Resource
             {
                 if (session.IsCancellationRequested || !isNeeded())
                 {
-                    return new ResourceResult<Scene>(ResourceFailure.Canceled);
+                    return new ResourceResult<Scene>(ResourceFailureReason.Canceled);
                 }
                 AsyncOperation operation = begin(path);
                 if (operation != null)
@@ -64,7 +64,7 @@ namespace Blanketmen.Hypnos.Resource
                     // Unity may drop the operation without signaling completion on exit.
                     if (await operation.WithCancellation(session, cancelImmediately: true).SuppressCancellationThrow())
                     {
-                        return new ResourceResult<Scene>(ResourceFailure.Canceled);
+                        return new ResourceResult<Scene>(ResourceFailureReason.Canceled);
                     }
 #else
                     await operation;
@@ -74,7 +74,7 @@ namespace Blanketmen.Hypnos.Resource
                 {
                     if (!isNeeded())
                     {
-                        return new ResourceResult<Scene>(ResourceFailure.Canceled);
+                        return new ResourceResult<Scene>(ResourceFailureReason.Canceled);
                     }
                     throw new InvalidOperationException($"Cannot load scene '{path}'.");
                 }

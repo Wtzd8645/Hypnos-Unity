@@ -22,11 +22,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return null;
         }
 
-        protected SnackbarUndo SnackbarPrefab()
+        protected UndoSnackbar SnackbarPrefab()
         {
-            SnackbarUndo template = Prefab<SnackbarUndo>("undo");
+            UndoSnackbar template = Prefab<UndoSnackbar>("undo");
             ((RectTransform)template.transform).sizeDelta = new Vector2(320, 100);
-            Child<Image>(template, "Button_Undo").gameObject.AddComponent<SnackbarAction>();
+            Child<Image>(template, "Button_Undo").gameObject.AddComponent<GuiSnackbarAction>();
             return template;
         }
     }

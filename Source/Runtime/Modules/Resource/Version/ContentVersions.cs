@@ -35,8 +35,8 @@ namespace Blanketmen.Hypnos.Resource
 
         public async UniTask<ResourceResult> StartAsync()
         {
-            ResourceFailure failure = await storage.ReadInstallerAsync();
-            if (failure != ResourceFailure.None)
+            ResourceFailureReason failure = await storage.ReadInstallerAsync();
+            if (failure != ResourceFailureReason.None)
             {
                 return new ResourceResult(failure);
             }
@@ -49,7 +49,7 @@ namespace Blanketmen.Hypnos.Resource
         public async UniTask<ResourceResult> FetchManifestAsync(string versionId, CancellationToken cancellationToken)
         {
             ResourceResult<ContentManifest> local = storage.ReadManifest(versionId);
-            if (local.IsSuccess || local.Failure == ResourceFailure.UnsupportedManifestFormat)
+            if (local.IsSuccess || local.Failure == ResourceFailureReason.UnsupportedManifestFormat)
             {
                 return new ResourceResult(local.Failure);
             }
@@ -100,14 +100,14 @@ namespace Blanketmen.Hypnos.Resource
             }
             if (cancellationToken.IsCancellationRequested)
             {
-                return new ActivationResult(ResourceFailure.Canceled);
+                return new ActivationResult(ResourceFailureReason.Canceled);
             }
             if (changed.Count != 0)
             {
-                return new ActivationResult(ResourceFailure.ContentHeld, changed);
+                return new ActivationResult(ResourceFailureReason.ContentHeld, changed);
             }
 
-            ResourceFailure failure;
+            ResourceFailureReason failure;
             try
             {
                 failure = storage.WriteActivation(versionId);
@@ -116,7 +116,7 @@ namespace Blanketmen.Hypnos.Resource
             {
                 throw StorageErrors.WithFile(versionId, error);
             }
-            if (failure != ResourceFailure.None)
+            if (failure != ResourceFailureReason.None)
             {
                 return new ActivationResult(failure);
             }

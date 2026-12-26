@@ -122,7 +122,7 @@ namespace Blanketmen.Hypnos.Gui
             }
         }
 
-        internal void UpdateShapes(UiShapeMask mask)
+        internal void UpdateShapes(GuiShapeMask mask)
         {
             if (entries.Count == 0)
             {
@@ -132,7 +132,7 @@ namespace Blanketmen.Hypnos.Gui
             while (mask != null && count < Slots.Length)
             {
                 UpdateShape(Slots[count++], mask);
-                mask = UiShapeMask.FindParent(mask.transform);
+                mask = GuiShapeMask.FindParent(mask.transform);
             }
             // Changing a shared material's properties does not invalidate the Graphics using it.
             foreach (KeyValuePair<Material, Entry> pair in entries)
@@ -145,7 +145,7 @@ namespace Blanketmen.Hypnos.Gui
             }
         }
 
-        private void UpdateShape(Slot slot, UiShapeMask mask)
+        private void UpdateShape(Slot slot, GuiShapeMask mask)
         {
             RectTransform transform = (RectTransform)mask.transform;
             Rect rect = transform.rect;

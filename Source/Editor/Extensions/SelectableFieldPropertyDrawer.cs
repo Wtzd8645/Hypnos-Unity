@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Blanketmen.Hypnos.Editor
 {
-    [CustomPropertyDrawer(typeof(SelectableField), true)]
+    [CustomPropertyDrawer(typeof(SelectableFieldAttribute), true)]
     public class SelectableFieldPropertyDrawer : PropertyDrawer
     {
         private SerializedProperty ddProp;

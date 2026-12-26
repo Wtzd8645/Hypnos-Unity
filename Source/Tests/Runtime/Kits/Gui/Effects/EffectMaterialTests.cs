@@ -42,7 +42,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator MatchingGraphicsShareOnlyWhileMaskedAndReleaseTheLastReference()
         {
-            UiSoftMask mask = EffectTemplates.Create<UiSoftMask>(root.transform);
+            GuiSoftMask mask = EffectTemplates.Create<GuiSoftMask>(root.transform);
             mask.Shape = shape;
             GameObject parent = mask.gameObject;
             Image first = Child(parent.transform, "Image_First").AddComponent<Image>();
@@ -92,12 +92,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
 
         private IEnumerator Cycle(Image image)
         {
-            UiSoftMask soft = EffectTemplates.Create<UiSoftMask>(root.transform);
-            UiInverseMask inverse = EffectTemplates.Create<UiInverseMask>(root.transform);
+            GuiSoftMask soft = EffectTemplates.Create<GuiSoftMask>(root.transform);
+            GuiInverseMask inverse = EffectTemplates.Create<GuiInverseMask>(root.transform);
             GameObject first = soft.gameObject;
             GameObject second = inverse.gameObject;
             soft.Shape = inverse.Shape = shape;
-            UiParticle particle = EffectTemplates.Create<UiParticle>(image.transform);
+            GuiParticle particle = EffectTemplates.Create<GuiParticle>(image.transform);
             GameObject child = particle.gameObject;
             child.GetComponent<ParticleSystem>().Emit(2);
             image.transform.SetParent(first.transform, false);

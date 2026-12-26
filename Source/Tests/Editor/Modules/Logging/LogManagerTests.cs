@@ -35,7 +35,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
 
         private readonly List<(LogType Type, string Message)> console = new List<(LogType, string)>();
         private string directory;
-        private LogOptions options;
+        private LogConfig config;
         private LogManager manager;
 
         [SetUp]
@@ -43,7 +43,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         {
             console.Clear();
             directory = Directory.CreateDirectory(Path.Combine("Temp", Guid.NewGuid().ToString("N"))).FullName;
-            options = new LogOptions
+            config = new LogConfig
             {
                 DirectoryPath = directory,
                 MaxFileBytes = FileLimit,
@@ -70,26 +70,26 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
             }
         }
 
-        [TestCase(nameof(LogOptions.DirectoryPath))]
-        [TestCase(nameof(LogOptions.MaxFileBytes))]
-        [TestCase(nameof(LogOptions.MaxTotalBytes))]
-        [TestCase(nameof(LogOptions.MinimumLevel))]
-        [TestCase(nameof(LogOptions.UnityCategory))]
+        [TestCase(nameof(LogConfig.DirectoryPath))]
+        [TestCase(nameof(LogConfig.MaxFileBytes))]
+        [TestCase(nameof(LogConfig.MaxTotalBytes))]
+        [TestCase(nameof(LogConfig.MinimumLevel))]
+        [TestCase(nameof(LogConfig.UnityCategory))]
         public void InvalidSettingsLeaveNoReceiverOrFileBehind(string setting)
         {
-            LogOptions invalid = new LogOptions { DirectoryPath = directory };
+            LogConfig invalid = new LogConfig { DirectoryPath = directory };
             switch (setting)
             {
-                case nameof(LogOptions.DirectoryPath): invalid.DirectoryPath = ""; break;
-                case nameof(LogOptions.MaxFileBytes): invalid.MaxFileBytes = 1; break;
-                case nameof(LogOptions.MaxTotalBytes): invalid.MaxTotalBytes = invalid.MaxFileBytes - 1; break;
-                case nameof(LogOptions.MinimumLevel): invalid.MinimumLevel = (LogLevel)99; break;
-                case nameof(LogOptions.UnityCategory): invalid.UnityCategory = 3; break;
+                case nameof(LogConfig.DirectoryPath): invalid.DirectoryPath = ""; break;
+                case nameof(LogConfig.MaxFileBytes): invalid.MaxFileBytes = 1; break;
+                case nameof(LogConfig.MaxTotalBytes): invalid.MaxTotalBytes = invalid.MaxFileBytes - 1; break;
+                case nameof(LogConfig.MinimumLevel): invalid.MinimumLevel = (LogLevel)99; break;
+                case nameof(LogConfig.UnityCategory): invalid.UnityCategory = 3; break;
             }
 
             Assert.Catch<ArgumentException>(() => manager = new LogManager(invalid));
             Assert.IsEmpty(Directory.GetFiles(directory));
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Logging.Record(LogLevel.Info, 2, Subject, "accepted");
             manager.Dispose();
             string file = Directory.GetFiles(directory).Single();
@@ -100,10 +100,10 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void ASecondManagerCannotDisruptTheCurrentRun()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Assert.Throws<InvalidOperationException>(() =>
             {
-                using (new LogManager(options)) { }
+                using (new LogManager(config)) { }
             });
             Logging.Record(LogLevel.Trace, 2, Subject, "still active");
             manager.Dispose();
@@ -114,13 +114,13 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void DetachingTheActiveManagerDoesNotAllowASecondManager()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             string file = Directory.GetFiles(directory).Single();
             Logging.DetachReceiver(manager);
 
             Assert.Throws<InvalidOperationException>(() =>
             {
-                using (new LogManager(options)) { }
+                using (new LogManager(config)) { }
             });
             CollectionAssert.AreEqual(new[] { file }, Directory.GetFiles(directory));
 
@@ -134,7 +134,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         {
             for (int i = 0; i < 3; i++)
             {
-                manager = new LogManager(options);
+                manager = new LogManager(config);
                 Logging.Record(LogLevel.Info, 2, Subject, i.ToString());
                 manager.Dispose();
                 manager.Dispose();
@@ -155,9 +155,9 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [TestCase(true)]
         public void OnlyMatchingEntriesAndErrorsAreDisplayedAndDebugRequiresDiagnosticModeForSaving(bool isDiagnostic)
         {
-            options.MinimumLevel = LogLevel.Info;
-            options.IsDiagnosticMode = isDiagnostic;
-            manager = new LogManager(options);
+            config.MinimumLevel = LogLevel.Info;
+            config.IsDiagnosticMode = isDiagnostic;
+            manager = new LogManager(config);
             List<string> saved = new List<string>();
             foreach (LogLevel level in Enum.GetValues(typeof(LogLevel)))
             {
@@ -198,10 +198,10 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void SettingsTakeEffectImmediatelyAndDiagnosticModeDoesNotChangeEitherFilter()
         {
-            manager = new LogManager(options);
-            options.CategoryFilter = 0;
-            options.MinimumLevel = LogLevel.Error;
-            options.IsDiagnosticMode = true;
+            manager = new LogManager(config);
+            config.CategoryFilter = 0;
+            config.MinimumLevel = LogLevel.Error;
+            config.IsDiagnosticMode = true;
             Logging.Record(LogLevel.Trace, 2, Subject, "first");
             Logging.Debug(LogLevel.Trace, 2, Subject, "debug off");
             manager.MinimumLevel = LogLevel.Warning;
@@ -233,7 +233,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void WarningsAndErrorsAreReadableBeforeTheNextWriteAndEveryLevelIsIdentifiable()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             string path = Directory.GetFiles(directory).Single();
             foreach (LogLevel level in Enum.GetValues(typeof(LogLevel)))
             {
@@ -258,7 +258,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         {
             const string Text = "文🌱\t\\n\r\n2025-01-01T00:00:00Z\tError\tfake\tdata\tkey\tvalue\\!\ud800!";
             string expected = Text.Replace('\ud800', '\ufffd');
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Logging.Record(LogLevel.Warning, 2, Text, Text, (Text, "first"), (Text, Text), ("", ""));
 
             CollectionAssert.AreEqual(new[] { "Warning", expected, expected, expected, "first", expected, expected, "", "" },
@@ -268,7 +268,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void ConcurrentWritesKeepAllFieldsTogetherAndPreserveEachThreadsOrder()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             using ManualResetEventSlim start = new ManualResetEventSlim();
             Task[] tasks = Enumerable.Range(0, 4).Select(worker => Task.Run(() =>
             {
@@ -299,7 +299,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void DisposalDuringAWriteReleasesTheFileAndFurtherWritesOnlyReachTheConsole()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             ILogReceiver receiver = manager;
             using ManualResetEventSlim entered = new ManualResetEventSlim();
             using ManualResetEventSlim resume = new ManualResetEventSlim();
@@ -354,7 +354,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         public void AnUnhandledBackgroundThreadExceptionIsSavedAsAnErrorWithItsMessage()
         {
             const string Message = "Unhandled background failure";
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Thread thread = new Thread(() => throw new InvalidOperationException(Message)) { IsBackground = true };
             bool wasIgnoring = LogAssert.ignoreFailingMessages;
             try
@@ -381,7 +381,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
             LogAssert.Expect(LogType.Error, Error);
             LogAssert.Expect(LogType.Assert, Assertion);
             LogAssert.Expect(LogType.Exception, new Regex(Failure));
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Debug.LogError(Error);
             Debug.LogAssertion(Assertion);
             Debug.LogException(new InvalidOperationException(Failure));
@@ -396,7 +396,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void RotationAndDisposalKeepPreviouslySavedEntriesAndRepeatTheRunHeader()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             string payload = new string('x', 48000);
             string[] expected = Enumerable.Range(0, 8).Select(i => i + payload).ToArray();
             foreach (string content in expected)
@@ -421,15 +421,15 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
             {
                 File.WriteAllText(Path.Combine(directory, name), new string('a', 50000));
             }
-            options.MaxTotalBytes = 2 * FileLimit;
-            manager = new LogManager(options);
+            config.MaxTotalBytes = 2 * FileLimit;
+            manager = new LogManager(config);
             string payload = new string('z', 48000);
             for (int i = 0; i < 15; i++)
             {
                 Logging.Record(LogLevel.Warning, 2, Subject, i + payload);
                 string[] files = Directory.GetFiles(directory).Where(path => !others.Contains(Path.GetFileName(path)))
                     .OrderBy(path => path, StringComparer.Ordinal).ToArray();
-                Assert.LessOrEqual(files.Sum(path => new FileInfo(path).Length), options.MaxTotalBytes);
+                Assert.LessOrEqual(files.Sum(path => new FileInfo(path).Length), config.MaxTotalBytes);
                 Assert.AreEqual(Math.Min(2, 1 + i / 3), files.Length);
                 int first = Math.Max(0, (i / 3 - 1) * 3);
                 CollectionAssert.AreEqual(Enumerable.Range(first, i - first + 1).Select(n => n + payload),
@@ -449,9 +449,9 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
             {
                 File.WriteAllBytes(path, new byte[1024]);
             }
-            options.MaxTotalBytes = FileLimit + 2048;
+            config.MaxTotalBytes = FileLimit + 2048;
             using FileStream other = File.Open(files[0], FileMode.Open, FileAccess.Write, FileShare.Read);
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Logging.Record(LogLevel.Warning, 2, Subject, "saved");
 #if UNITY_EDITOR_WIN
             Assert.IsTrue(File.Exists(files[0]));
@@ -465,10 +465,10 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void UnusableDirectoryIsReportedOnceAndLogsStillReachTheConsole()
         {
-            options.DirectoryPath = Path.Combine(directory, "blocked");
-            File.WriteAllText(options.DirectoryPath, "original");
+            config.DirectoryPath = Path.Combine(directory, "blocked");
+            File.WriteAllText(config.DirectoryPath, "original");
             LogAssert.Expect(LogType.Error, new Regex(".+"));
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Logging.Record(LogLevel.Info, 2, Subject, "one");
             Logging.Record(LogLevel.Warning, 2, Subject, "two");
             manager.Dispose();
@@ -477,14 +477,14 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
             StringAssert.Contains("blocked", console[0].Message);
             StringAssert.Contains("one", console[1].Message);
             StringAssert.Contains("two", console[2].Message);
-            Assert.AreEqual("original", File.ReadAllText(options.DirectoryPath));
+            Assert.AreEqual("original", File.ReadAllText(config.DirectoryPath));
         }
 
 #if UNITY_EDITOR_WIN
         [Test]
         public void FailedWritePreservesSavedBytesReportsOnceAndKeepsTheConsoleAfterUnlock()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             Logging.Record(LogLevel.Warning, 2, Subject, "before");
             string path = Directory.GetFiles(directory).Single();
             string[] before = ReadContents(path);
@@ -520,7 +520,7 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void ThrowingConsoleHandlerCannotInterruptSaving()
         {
-            manager = new LogManager(options);
+            manager = new LogManager(config);
             FailingHandler handler = new FailingHandler();
             ILogHandler original = Debug.unityLogger.logHandler;
             try
@@ -541,9 +541,9 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
         [Test]
         public void ErrorsPassEvenWithTheStrictestLevelAndNoCategories()
         {
-            options.MinimumLevel = LogLevel.Error;
-            options.CategoryFilter = 0;
-            manager = new LogManager(options);
+            config.MinimumLevel = LogLevel.Error;
+            config.CategoryFilter = 0;
+            manager = new LogManager(config);
             LogAssert.Expect(LogType.Error, new Regex(Subject));
             Logging.Record(LogLevel.Error, 1u << 31, Subject, "urgent");
             Assert.AreEqual(LogType.Error, console.Single().Type);

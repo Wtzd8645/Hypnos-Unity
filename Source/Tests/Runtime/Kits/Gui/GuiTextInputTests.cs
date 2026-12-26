@@ -36,13 +36,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Mouse mouse = AddDevice<Mouse>();
             Keyboard keyboard = AddKeyboard();
             Gamepad pad = AddDevice<Gamepad>();
-            HudHints template = Prefab<HudHints>("hints");
+            HintsHud template = Prefab<HintsHud>("hints");
             InputField(template);
             Button(template, "Button_Send", Vector2.right * 160);
-            ControlledTransition motion = Prefab<DialogConfirm>("confirm").gameObject.AddComponent<ControlledTransition>();
+            ControlledTransition motion = Prefab<ConfirmDialog>("confirm").gameObject.AddComponent<ControlledTransition>();
             motion.shouldHoldEntrance = true;
             StartGui();
-            HudHints hud = Success(Gui.OpenHudAsync<HudHints>(Gui));
+            HintsHud hud = Success(Gui.OpenHudAsync<HintsHud>(Gui));
             TMP_InputField field = hud.GetComponentInChildren<TMP_InputField>();
             Assert.IsNull(Gui.FocusedInterface);
             yield return Click(mouse);
@@ -70,7 +70,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             string text = field.text;
             Assert.IsTrue(text.Contains("y"));
             Assert.IsFalse(Gui.IsBlocking);
-            UniTask<GuiResult<DialogConfirm>> opening = Gui.OpenDialogAsync<DialogConfirm, bool>(Gui);
+            UniTask<GuiResult<ConfirmDialog>> opening = Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui);
             Assert.IsTrue(Gui.IsBlocking);
             Assert.IsNull(Gui.FocusedInterface);
             Assert.IsTrue(Gui.IsEnteringText);
@@ -78,9 +78,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreEqual(text, field.text);
             yield return null;
             Assert.IsFalse(Gui.IsEnteringText);
-            Instances<DialogConfirm>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<ConfirmDialog>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => opening.Status.IsCompleted());
-            DialogConfirm dialog = Success(opening);
+            ConfirmDialog dialog = Success(opening);
             Assert.AreSame(dialog, Gui.FocusedInterface);
             UniTask close = dialog.CloseAsync();
             Assert.IsTrue(Gui.IsBlocking);
@@ -93,14 +93,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator DialogOpenedBeforeFieldActivationPreventsLateKeyboardInput()
         {
             Keyboard keyboard = AddKeyboard();
-            InputField(Prefab<ScreenMenu>("menu"));
-            Button(Prefab<DialogConfirm>("confirm"));
+            InputField(Prefab<MenuScreen>("menu"));
+            Button(Prefab<ConfirmDialog>("confirm"));
             StartGui();
             yield return null;
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
             TMP_InputField field = menu.GetComponentInChildren<TMP_InputField>();
             Assert.AreSame(field.gameObject, Events.currentSelectedGameObject);
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
             InputSystem.QueueTextEvent(keyboard, 'a');
             yield return null;
             Assert.IsEmpty(field.text);
@@ -114,13 +114,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Keyboard keyboard = AddKeyboard();
             Gamepad pad = AddDevice<Gamepad>();
             Mouse mouse = AddDevice<Mouse>();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             Button(template, "Button_Send", Vector2.right * 160);
             InputField(template);
-            ControlledTransition transition = Prefab<DialogConfirm>("confirm").gameObject.AddComponent<ControlledTransition>();
+            ControlledTransition transition = Prefab<ConfirmDialog>("confirm").gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldEntrance = transition.shouldHoldExit = true;
             StartGui();
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
             TMP_InputField field = menu.GetComponentInChildren<TMP_InputField>();
             int presses = 0;
             menu.GetComponentInChildren<Button>().onClick.AddListener(() => ++presses);
@@ -129,7 +129,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             InputSystem.QueueTextEvent(keyboard, 'a');
             yield return null;
             Assert.AreEqual("a", field.text);
-            UniTask<GuiResult<DialogConfirm>> opening = Gui.OpenDialogAsync<DialogConfirm, bool>(menu);
+            UniTask<GuiResult<ConfirmDialog>> opening = Gui.OpenDialogAsync<ConfirmDialog, bool>(menu);
             IEnumerator TryInput()
             {
                 InputSystem.QueueTextEvent(keyboard, 'b');
@@ -142,14 +142,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
             }
             yield return TryInput();
             Assert.IsFalse(opening.Status.IsCompleted());
-            Instances<DialogConfirm>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<ConfirmDialog>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => opening.Status.IsCompleted());
             yield return TryInput();
             UniTask close = Success(opening).CloseAsync();
             yield return TryInput();
             Assert.IsTrue(Gui.IsBlocking);
             Assert.IsFalse(close.Status.IsCompleted());
-            Instances<DialogConfirm>()[0].GetComponent<ControlledTransition>().Complete();
+            Instances<ConfirmDialog>()[0].GetComponent<ControlledTransition>().Complete();
             yield return Until(() => close.Status.IsCompleted());
             Assert.AreSame(menu, Gui.FocusedInterface);
         }

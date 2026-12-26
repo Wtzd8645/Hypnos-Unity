@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioFadeTests : AudioTestFixture
+    public sealed class AudioFadeTests : AudioFixture
     {
         [Test]
         public void StoppingDuringFadeInFadesFromCurrentVolumeAndNotifiesAtCompletion()

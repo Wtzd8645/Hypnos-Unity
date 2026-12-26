@@ -32,7 +32,7 @@ namespace Blanketmen.Hypnos.Editor.Build
                 await UniTask.Yield();
                 if (!isNeeded())
                 {
-                    return new ResourceResult<UnityEngine.Object>(ResourceFailure.Canceled);
+                    return new ResourceResult<UnityEngine.Object>(ResourceFailureReason.Canceled);
                 }
                 return new ResourceResult<UnityEngine.Object>(AssetDatabase.LoadAssetAtPath(path, type));
             }
@@ -56,7 +56,7 @@ namespace Blanketmen.Hypnos.Editor.Build
 
         public UniTask<ResourceResult> StartAsync()
         {
-            string[] groups = AssetDatabase.FindAssets("t:AssetGroupSettings");
+            string[] groups = AssetDatabase.FindAssets("t:AssetGroupConfig");
             ContentPlan plan = AssetGroupRules.Calculate(groups, "Project", BuildTarget.NoTarget,
                 shouldCheckFolderOverlap: false, isProtectionSupported: _ => true);
             if (plan.Errors.Count > 0)
@@ -79,10 +79,10 @@ namespace Blanketmen.Hypnos.Editor.Build
         {
             if (!assets.TryGetValue(assetId, out (ContentKind kind, string path) asset))
             {
-                return new ResourceResult<IContentLocation>(ResourceFailure.ContentNotFound);
+                return new ResourceResult<IContentLocation>(ResourceFailureReason.ContentNotFound);
             }
             return asset.kind == kind ? new ResourceResult<IContentLocation>(new Location(asset.path, scenes))
-                : new ResourceResult<IContentLocation>(ResourceFailure.TypeMismatch);
+                : new ResourceResult<IContentLocation>(ResourceFailureReason.TypeMismatch);
         }
 
         public UniTask<ResourceResult> FetchManifestAsync(string versionId, CancellationToken cancellationToken) =>
@@ -97,7 +97,7 @@ namespace Blanketmen.Hypnos.Editor.Build
 
         public ResourceResult<long> GetRequiredBytes(string versionId, DownloadScope scope) =>
             scope.AssetIds.All(assets.ContainsKey) && scope.Tags.All(tags.Contains)
-                ? new ResourceResult<long>(0L) : new ResourceResult<long>(ResourceFailure.ContentNotFound);
+                ? new ResourceResult<long>(0L) : new ResourceResult<long>(ResourceFailureReason.ContentNotFound);
 
         public UniTask<ResourceResult> DownloadAsync(string versionId, DownloadScope scope, int priority,
             Action<DownloadProgress> progress, CancellationToken cancellationToken)

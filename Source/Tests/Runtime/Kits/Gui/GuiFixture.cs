@@ -187,7 +187,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
 
         protected T Prefab<T>(string id = null) where T : GuiInterface
         {
-            string name = System.Text.RegularExpressions.Regex.Replace(typeof(T).Name, "^(Screen|Hud|Dialog|Window|Popup|Toast|Snackbar|Callout|Tooltip)", "$1_");
+            string name = System.Text.RegularExpressions.Regex.Replace(typeof(T).Name, "^(.+)(Screen|Hud|Dialog|Window|Popup|Toast|Snackbar|Callout|Tooltip)$", "$2_$1");
             GameObject template = new GameObject(name, typeof(RectTransform));
             template.transform.SetParent(templates.transform, false);
             T component = template.AddComponent<T>();

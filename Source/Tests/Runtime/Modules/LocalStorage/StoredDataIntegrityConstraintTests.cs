@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("ConstraintCheck")]
-    public sealed class StoredDataIntegrityConstraintTests : StorageTestBase
+    public sealed class StoredDataIntegrityConstraintTests : StorageFixture
     {
         private const string Key = "current";
 

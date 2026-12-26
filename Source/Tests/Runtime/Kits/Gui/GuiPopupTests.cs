@@ -25,24 +25,24 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator DialogPressPreservesTheGroupUntilItsOwnPopupOpensSuccessfully()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Prefab<PopupMenu>("popup");
-            Button(Prefab<DialogConfirm>("confirm"));
+            Prefab<MenuPopup>("popup");
+            Button(Prefab<ConfirmDialog>("confirm"));
             ControlledLoader loader = new();
             StartGui(loader);
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(root));
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(root));
             int clicks = 0;
             dialog.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
             Assert.Less(Order(root), Order(dialog));
             yield return Click(mouse);
             Assert.AreEqual(1, clicks);
             Assert.IsTrue(root && dialog);
-            UniTask<GuiResult<PopupOther>> failed = Gui.OpenPopupAsync<PopupOther>(dialog, At(.75f));
+            UniTask<GuiResult<OtherPopup>> failed = Gui.OpenPopupAsync<OtherPopup>(dialog, At(.75f));
             Assert.IsTrue(root.GetComponent<Canvas>().enabled);
             loader.Loads[0].Fail("offline", 1);
             Assert.AreEqual(GuiStatus.Failed, failed.GetAwaiter().GetResult().Status);
             Assert.IsTrue(root.GetComponent<Canvas>().enabled);
-            PopupMenu next = Success(Gui.OpenPopupAsync<PopupMenu>(dialog, At(.75f)));
+            MenuPopup next = Success(Gui.OpenPopupAsync<MenuPopup>(dialog, At(.75f)));
             yield return null;
             Assert.IsTrue(!root && dialog && next);
             Assert.Less(Order(dialog), Order(next));
@@ -56,12 +56,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             Config.SnackbarDuration = 60;
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuPopup>("popup");
             SnackbarPrefab();
             StartGui();
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
-            PopupMenu child = Success(Gui.OpenPopupAsync<PopupMenu>(root, At(.25f)));
-            SnackbarUndo bar = Success(Gui.OpenSnackbarAsync<SnackbarUndo>(child));
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
+            MenuPopup child = Success(Gui.OpenPopupAsync<MenuPopup>(root, At(.25f)));
+            UndoSnackbar bar = Success(Gui.OpenSnackbarAsync<UndoSnackbar>(child));
             UniTask<GuiResult> wait = bar.WaitAsync();
             yield return ClickAt(mouse, bar.ActionPosition);
             yield return Until(() => wait.Status.IsCompleted());
@@ -74,13 +74,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(Flags))] bool isScreenOwned)
         {
             Mouse mouse = AddDevice<Mouse>();
-            Prefab<ScreenMenu>("menu");
-            Prefab<PopupMenu>("popup");
-            Button(Prefab<WindowPanel>("panel"));
+            Prefab<MenuScreen>("menu");
+            Prefab<MenuPopup>("popup");
+            Button(Prefab<PanelWindow>("panel"));
             StartGui();
-            IGuiOpener opener = isScreenOwned ? Success(Gui.OpenScreenAsync<ScreenMenu>()) : Gui;
-            PopupMenu menu = Success(Gui.OpenPopupAsync<PopupMenu>(opener, At(.1f)));
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(menu));
+            IGuiOpener opener = isScreenOwned ? Success(Gui.OpenScreenAsync<MenuScreen>()) : Gui;
+            MenuPopup menu = Success(Gui.OpenPopupAsync<MenuPopup>(opener, At(.1f)));
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(menu));
             Assert.Greater(Order(window), Order(menu));
             int clicks = 0;
             window.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
@@ -92,19 +92,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator FinalReplacementRetiresTheEntirePreviousBranch([ValueSource(nameof(Flags))] bool isChild)
         {
-            Prefab<PopupMenu>("popup");
-            Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
-            Prefab<HudHints>("hints");
+            Prefab<MenuPopup>("popup");
+            Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<HintsHud>("hints");
             StartGui();
-            IGuiOpener opener = isChild ? Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f))) : Gui;
-            PopupMenu first = Success(Gui.OpenPopupAsync<PopupMenu>(opener, At(.25f)));
-            UniTask<GuiResult<PopupOther>> middle = Gui.OpenPopupAsync<PopupOther>(opener, At(.4f));
-            PopupMenu last = Success(Gui.OpenPopupAsync<PopupMenu>(opener, At(.65f)));
+            IGuiOpener opener = isChild ? Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f))) : Gui;
+            MenuPopup first = Success(Gui.OpenPopupAsync<MenuPopup>(opener, At(.25f)));
+            UniTask<GuiResult<OtherPopup>> middle = Gui.OpenPopupAsync<OtherPopup>(opener, At(.4f));
+            MenuPopup last = Success(Gui.OpenPopupAsync<MenuPopup>(opener, At(.65f)));
             yield return Until(() => middle.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, middle.GetAwaiter().GetResult().Status);
-            Success(Gui.OpenHudAsync<HudHints>(Gui));
+            Success(Gui.OpenHudAsync<HintsHud>(Gui));
             Assert.IsTrue(!first);
-            Assert.AreEqual(isChild ? 2 : 1, Instances<PopupMenu>().Length);
+            Assert.AreEqual(isChild ? 2 : 1, Instances<MenuPopup>().Length);
             Assert.AreSame(last, Gui.FocusedInterface);
         }
 
@@ -112,15 +112,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator CancelingBothEntrancesRestoresTheOriginalRegardlessOfOrder(
             [ValueSource(nameof(Flags))] bool shouldCancelMiddleFirst)
         {
-            Prefab<PopupMenu>("popup");
-            ControlledTransition motion = Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>();
+            Prefab<MenuPopup>("popup");
+            ControlledTransition motion = Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>();
             motion.shouldHoldEntrance = true;
             StartGui();
-            PopupMenu first = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
+            MenuPopup first = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
             using CancellationTokenSource middleToken = new();
             using CancellationTokenSource lastToken = new();
-            UniTask<GuiResult<PopupOther>> middle = Gui.OpenPopupAsync<PopupOther>(Gui, At(.3f), middleToken.Token);
-            UniTask<GuiResult<PopupOther>> last = Gui.OpenPopupAsync<PopupOther>(Gui, At(.6f), lastToken.Token);
+            UniTask<GuiResult<OtherPopup>> middle = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.3f), middleToken.Token);
+            UniTask<GuiResult<OtherPopup>> last = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.6f), lastToken.Token);
             if (shouldCancelMiddleFirst)
             {
                 middleToken.Cancel();
@@ -142,14 +142,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator PressOnEnteringChildStaysInsideGroup()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Prefab<PopupMenu>("popup");
-            PopupOther template = Prefab<PopupOther>("other");
+            Prefab<MenuPopup>("popup");
+            OtherPopup template = Prefab<OtherPopup>("other");
             Button(template);
             template.gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui();
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
-            UniTask<GuiResult<PopupOther>> opening = Gui.OpenPopupAsync<PopupOther>(root, At(.6f));
-            PopupOther child = Instances<PopupOther>()[0];
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
+            UniTask<GuiResult<OtherPopup>> opening = Gui.OpenPopupAsync<OtherPopup>(root, At(.6f));
+            OtherPopup child = Instances<OtherPopup>()[0];
             int presses = 0;
             child.GetComponentInChildren<Button>().onClick.AddListener(() => ++presses);
             yield return ClickAt(mouse, child.transform.position);
@@ -164,13 +164,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator CancelDuringReplacementEntranceRestoresExistingPopupAndBackWaitsForExit()
         {
             Keyboard keyboard = AddDevice<Keyboard>();
-            Prefab<PopupMenu>("popup");
-            ControlledTransition transition = Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>();
+            Prefab<MenuPopup>("popup");
+            ControlledTransition transition = Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>();
             transition.shouldHoldEntrance = true;
             StartGui();
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
             using CancellationTokenSource token = new();
-            UniTask<GuiResult<PopupOther>> replacement = Gui.OpenPopupAsync<PopupOther>(Gui, At(.2f), token.Token);
+            UniTask<GuiResult<OtherPopup>> replacement = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.2f), token.Token);
             yield return Press(keyboard, Key.Escape);
             Assert.IsFalse(replacement.Status.IsCompleted());
             token.Cancel();
@@ -179,9 +179,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.IsTrue(root.GetComponent<Canvas>().enabled);
             transition.shouldHoldEntrance = false;
             transition.shouldHoldExit = true;
-            UniTask<GuiResult<PopupOther>> opening = Gui.OpenPopupAsync<PopupOther>(root, At(.25f));
+            UniTask<GuiResult<OtherPopup>> opening = Gui.OpenPopupAsync<OtherPopup>(root, At(.25f));
             yield return Until(() => opening.Status.IsCompleted());
-            PopupOther child = Success(opening);
+            OtherPopup child = Success(opening);
             yield return Press(keyboard, Key.Escape);
             Assert.IsTrue(child.GetComponent<ControlledTransition>().IsExiting);
             yield return Press(keyboard, Key.Escape);
@@ -193,15 +193,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void ReplacingGroupCancelsStillLoadingDescendantsWithoutLosingTheNewResult()
         {
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuPopup>("popup");
             ControlledLoader loader = new();
             StartGui(loader);
-            PopupMenu old = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
-            UniTask<GuiResult<PopupOther>> pending = Gui.OpenPopupAsync<PopupOther>(old, At(.25f));
-            PopupMenu replacement = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.5f)));
+            MenuPopup old = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
+            UniTask<GuiResult<OtherPopup>> pending = Gui.OpenPopupAsync<OtherPopup>(old, At(.25f));
+            MenuPopup replacement = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.5f)));
             Assert.AreEqual(GuiStatus.Canceled, pending.GetAwaiter().GetResult().Status);
             Assert.IsTrue(loader.Loads[0].Token.IsCancellationRequested);
-            loader.Loads[0].Succeed(Prefab<PopupOther>());
+            loader.Loads[0].Succeed(Prefab<OtherPopup>());
             Assert.AreEqual(1, loader.Loads[0].Releases);
             Assert.AreSame(replacement, Gui.FocusedInterface);
         }
@@ -209,16 +209,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator AReplacementEndsAnExitingGroupBeforeItCanBlockTheNewGroup()
         {
-            Prefab<PopupMenu>("popup");
-            Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
-            Prefab<ScreenMenu>("menu");
+            Prefab<MenuPopup>("popup");
+            Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
+            Prefab<MenuScreen>("menu");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            UniTask<GuiResult<PopupOther>> opening = Gui.OpenPopupAsync<PopupOther>(Gui, At(.5f));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            UniTask<GuiResult<OtherPopup>> opening = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.5f));
             yield return Until(() => opening.Status.IsCompleted());
-            PopupOther old = Success(opening);
+            OtherPopup old = Success(opening);
             old.CloseAsync().Forget();
-            PopupMenu replacement = Success(Gui.OpenPopupAsync<PopupMenu>(screen, At(.1f)));
+            MenuPopup replacement = Success(Gui.OpenPopupAsync<MenuPopup>(screen, At(.1f)));
             Assert.AreSame(replacement, Gui.FocusedInterface);
             Assert.IsFalse(old.GetComponent<Canvas>().enabled);
         }
@@ -226,16 +226,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ClosingTheMiddleOwnerDuringReplacementDoesNotResurrectTheOldGroup()
         {
-            Prefab<WindowPanel>("panel");
-            Prefab<PopupMenu>("popup");
-            ControlledTransition motion = Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>();
+            Prefab<PanelWindow>("panel");
+            Prefab<MenuPopup>("popup");
+            ControlledTransition motion = Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>();
             motion.shouldHoldEntrance = true;
             StartGui();
-            WindowPanel owner = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            PopupMenu first = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
-            UniTask<GuiResult<PopupOther>> middle = Gui.OpenPopupAsync<PopupOther>(owner, At(.3f));
+            PanelWindow owner = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            MenuPopup first = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
+            UniTask<GuiResult<OtherPopup>> middle = Gui.OpenPopupAsync<OtherPopup>(owner, At(.3f));
             motion.shouldHoldEntrance = false;
-            UniTask<GuiResult<PopupOther>> last = Gui.OpenPopupAsync<PopupOther>(Gui, At(.6f));
+            UniTask<GuiResult<OtherPopup>> last = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.6f));
             UniTask close = owner.CloseAsync();
             Assert.IsFalse(first.GetComponent<Canvas>().enabled);
             yield return Until(() => last.Status.IsCompleted() && middle.Status.IsCompleted() && close.Status.IsCompleted());
@@ -249,18 +249,18 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator FailedReplacementAfterOwnerCloseKeepsTheOriginalGroup()
         {
             ControlledLoader loader = new();
-            Prefab<PopupMenu>("popup");
-            Prefab<WindowPanel>("panel");
-            Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<MenuPopup>("popup");
+            Prefab<PanelWindow>("panel");
+            Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui(loader);
-            WindowPanel owner = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            PopupMenu first = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
-            PopupMenu child = Success(Gui.OpenPopupAsync<PopupMenu>(first, At(.2f)));
-            UniTask<GuiResult<PopupOther>> middle = Gui.OpenPopupAsync<PopupOther>(owner, At(.3f));
-            UniTask<GuiResult<PopupCallback>> last = Gui.OpenPopupAsync<PopupCallback, System.Action>(Gui,
+            PanelWindow owner = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            MenuPopup first = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
+            MenuPopup child = Success(Gui.OpenPopupAsync<MenuPopup>(first, At(.2f)));
+            UniTask<GuiResult<OtherPopup>> middle = Gui.OpenPopupAsync<OtherPopup>(owner, At(.3f));
+            UniTask<GuiResult<CallbackPopup>> last = Gui.OpenPopupAsync<CallbackPopup, System.Action>(Gui,
                 () => throw new System.InvalidOperationException("show"), At(.6f));
             owner.CloseAsync().Forget();
-            loader.Loads[0].Succeed(Prefab<PopupCallback>());
+            loader.Loads[0].Succeed(Prefab<CallbackPopup>());
             yield return Until(() => last.Status.IsCompleted() && middle.Status.IsCompleted());
             Assert.Throws<System.InvalidOperationException>(() => last.GetAwaiter().GetResult());
             Assert.AreEqual(GuiStatus.Canceled, middle.GetAwaiter().GetResult().Status);
@@ -272,14 +272,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator FaultHidingPreviousPopupDoesNotSkipReplacementEntrance()
         {
-            Prefab<PopupCallback>("callback");
-            Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
+            Prefab<CallbackPopup>("callback");
+            Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
             StartGui();
-            PopupCallback old = Success(Gui.OpenPopupAsync<PopupCallback, System.Action>(Gui, () => { }, At(.1f)));
+            CallbackPopup old = Success(Gui.OpenPopupAsync<CallbackPopup, System.Action>(Gui, () => { }, At(.1f)));
             old.Hidden += () => throw new System.InvalidOperationException("popup hide fault");
             LogAssert.Expect(LogType.Error, new Regex("popup hide fault"));
-            UniTask<GuiResult<PopupOther>> opening = Gui.OpenPopupAsync<PopupOther>(Gui, At(.5f));
-            PopupOther replacement = Instances<PopupOther>()[0];
+            UniTask<GuiResult<OtherPopup>> opening = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.5f));
+            OtherPopup replacement = Instances<OtherPopup>()[0];
             ControlledTransition motion = replacement.GetComponent<ControlledTransition>();
             Assert.AreEqual(1, motion.Entrances);
             Assert.IsFalse(opening.Status.IsCompleted());
@@ -292,13 +292,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ThrowingAfterCancelInShowStillReportsTheOpeningFault()
         {
-            Prefab<PopupMenu>("popup");
-            Prefab<PopupCallback>("callback");
+            Prefab<MenuPopup>("popup");
+            Prefab<CallbackPopup>("callback");
             StartGui();
-            PopupMenu first = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
+            MenuPopup first = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
             using CancellationTokenSource source = new();
             System.Exception fault = new System.InvalidOperationException("fault in show");
-            UniTask<GuiResult<PopupCallback>> opening = Gui.OpenPopupAsync<PopupCallback, System.Action>(Gui, () =>
+            UniTask<GuiResult<CallbackPopup>> opening = Gui.OpenPopupAsync<CallbackPopup, System.Action>(Gui, () =>
             {
                 source.Cancel();
                 throw fault;
@@ -313,14 +313,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             ControlledLoader loader = new();
-            PopupMenu template = Prefab<PopupMenu>();
+            MenuPopup template = Prefab<MenuPopup>();
             Button(template);
             StartGui(loader);
-            UniTask<GuiResult<PopupMenu>> opening = Gui.OpenPopupAsync<PopupMenu>(Gui, At(.2f));
+            UniTask<GuiResult<MenuPopup>> opening = Gui.OpenPopupAsync<MenuPopup>(Gui, At(.2f));
             loader.Loads[0].Succeed(template);
-            PopupMenu menu = Success(opening);
+            MenuPopup menu = Success(opening);
             Transform root = menu.transform.root;
-            UniTask<GuiResult<PopupOther>> pending = Gui.OpenPopupAsync<PopupOther>(menu, At(.5f));
+            UniTask<GuiResult<OtherPopup>> pending = Gui.OpenPopupAsync<OtherPopup>(menu, At(.5f));
             bool wasDestroyed = false;
             int releases = 0;
             bool wasCanceled = false;
@@ -336,7 +336,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreEqual(1, releases);
             Assert.IsTrue(wasCanceled);
             Assert.AreEqual(GuiStatus.Canceled, pending.GetAwaiter().GetResult().Status);
-            loader.Loads[1].Succeed(Prefab<PopupOther>());
+            loader.Loads[1].Succeed(Prefab<OtherPopup>());
             Assert.AreEqual(1, loader.Loads[0].Releases);
             Assert.AreEqual(1, loader.Loads[1].Releases);
         }
@@ -347,18 +347,18 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             Touchscreen touch = AddDevice<Touchscreen>();
-            Button(Prefab<ScreenMenu>("menu"));
-            Prefab<PopupMenu>("popup");
-            ControlledTransition motion = Prefab<PopupOther>("other").gameObject.AddComponent<ControlledTransition>();
+            Button(Prefab<MenuScreen>("menu"));
+            Prefab<MenuPopup>("popup");
+            ControlledTransition motion = Prefab<OtherPopup>("other").gameObject.AddComponent<ControlledTransition>();
             motion.shouldHoldExit = true;
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
             int clicks = 0;
             screen.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(screen, At(.1f)));
-            UniTask<GuiResult<PopupOther>> opening = Gui.OpenPopupAsync<PopupOther>(root, At(.7f));
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(screen, At(.1f)));
+            UniTask<GuiResult<OtherPopup>> opening = Gui.OpenPopupAsync<OtherPopup>(root, At(.7f));
             yield return Until(() => opening.Status.IsCompleted());
-            PopupOther child = Success(opening);
+            OtherPopup child = Success(opening);
             UniTask close = child.CloseAsync();
             yield return ClickAt(mouse, child.transform.position);
             Assert.IsTrue(root && child);
@@ -399,15 +399,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator ParentPressPrunesChildrenAndOutsidePressNeverReachesScreen()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Button(Prefab<PopupMenu>("popup"));
-            Button(Prefab<ScreenMenu>("menu"));
+            Button(Prefab<MenuPopup>("popup"));
+            Button(Prefab<MenuScreen>("menu"));
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
             int behind = 0;
             screen.GetComponentInChildren<Button>().onClick.AddListener(() => ++behind);
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(screen, At(.1f)));
-            PopupMenu child = Success(Gui.OpenPopupAsync<PopupMenu>(root, At(.25f)));
-            PopupMenu last = Success(Gui.OpenPopupAsync<PopupMenu>(child, At(.75f)));
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(screen, At(.1f)));
+            MenuPopup child = Success(Gui.OpenPopupAsync<MenuPopup>(root, At(.25f)));
+            MenuPopup last = Success(Gui.OpenPopupAsync<MenuPopup>(child, At(.75f)));
             int clicks = 0;
             root.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
             yield return null;
@@ -415,8 +415,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreEqual(1, clicks);
             Assert.IsTrue(!child && !last);
             Assert.AreSame(root, Gui.FocusedInterface);
-            child = Success(Gui.OpenPopupAsync<PopupMenu>(root, At(.25f)));
-            last = Success(Gui.OpenPopupAsync<PopupMenu>(child, At(.75f)));
+            child = Success(Gui.OpenPopupAsync<MenuPopup>(root, At(.25f)));
+            last = Success(Gui.OpenPopupAsync<MenuPopup>(child, At(.75f)));
             yield return Click(mouse);
             Assert.AreEqual(0, behind);
             Assert.IsTrue(!root && !child && !last);
@@ -428,19 +428,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator PopupCoversEarlierWindowAndDialogPressPreservesBlockedGroup()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Prefab<ScreenMenu>("menu");
-            Button(Prefab<WindowPanel>("panel"));
-            Prefab<PopupMenu>("popup");
-            Button(Prefab<DialogConfirm>("confirm"));
+            Prefab<MenuScreen>("menu");
+            Button(Prefab<PanelWindow>("panel"));
+            Prefab<MenuPopup>("popup");
+            Button(Prefab<ConfirmDialog>("confirm"));
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(screen, At(.1f)));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(screen, At(.1f)));
             Assert.Less(Order(screen), Order(root));
             Assert.Greater(Order(root), Order(window));
             int windowClicks = 0;
             window.GetComponentInChildren<Button>().onClick.AddListener(() => ++windowClicks);
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(root));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(root));
             Assert.Less(Order(root), Order(dialog));
             int presses = 0;
             dialog.GetComponentInChildren<Button>().onClick.AddListener(() => ++presses);
@@ -458,9 +458,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreSame(window, Gui.FocusedInterface);
             yield return ClickAt(mouse, window.transform.position);
             Assert.AreEqual(1, windowClicks);
-            DialogConfirm owner = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
-            PopupMenu menu = Success(Gui.OpenPopupAsync<PopupMenu>(owner, At(.2f)));
-            DialogConfirm front = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
+            ConfirmDialog owner = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
+            MenuPopup menu = Success(Gui.OpenPopupAsync<MenuPopup>(owner, At(.2f)));
+            ConfirmDialog front = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
             Assert.Less(Order(owner), Order(menu));
             Assert.Less(Order(menu), Order(front));
             yield return Click(mouse);
@@ -470,20 +470,20 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ReplacementPrunesOnlyTheChildBranchAndIncludesHiddenGroups()
         {
-            Prefab<ScreenMenu>("menu");
-            Prefab<ScreenMap>("map");
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuScreen>("menu");
+            Prefab<MapScreen>("map");
+            Prefab<MenuPopup>("popup");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(screen, At(.1f)));
-            PopupMenu child = Success(Gui.OpenPopupAsync<PopupMenu>(root, At(.25f)));
-            PopupMenu last = Success(Gui.OpenPopupAsync<PopupMenu>(child, At(.75f)));
-            PopupMenu other = Success(Gui.OpenPopupAsync<PopupMenu>(root, At(.4f)));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(screen, At(.1f)));
+            MenuPopup child = Success(Gui.OpenPopupAsync<MenuPopup>(root, At(.25f)));
+            MenuPopup last = Success(Gui.OpenPopupAsync<MenuPopup>(child, At(.75f)));
+            MenuPopup other = Success(Gui.OpenPopupAsync<MenuPopup>(root, At(.4f)));
             yield return null;
             Assert.IsTrue(!child && !last && root && other);
-            Success(Gui.OpenScreenAsync<ScreenMap, int>(1));
+            Success(Gui.OpenScreenAsync<MapScreen, int>(1));
             Assert.IsFalse(root.GetComponent<Canvas>().enabled);
-            Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.6f)));
+            Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.6f)));
             yield return null;
             Assert.IsTrue(!root && !other);
         }
@@ -492,21 +492,21 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator FailureAndCancellationKeepTheCurrentGroupAndBackRestoresEachSelection()
         {
             Keyboard keyboard = AddDevice<Keyboard>();
-            Button(Prefab<PopupMenu>("popup"));
+            Button(Prefab<MenuPopup>("popup"));
             ControlledLoader loader = new();
             StartGui(loader);
-            PopupMenu root = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, At(.1f)));
-            PopupMenu child = Success(Gui.OpenPopupAsync<PopupMenu>(root, At(.25f)));
-            PopupMenu last = Success(Gui.OpenPopupAsync<PopupMenu>(child, At(.75f)));
-            UniTask<GuiResult<PopupOther>> failed = Gui.OpenPopupAsync<PopupOther>(Gui, At(.1f));
+            MenuPopup root = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, At(.1f)));
+            MenuPopup child = Success(Gui.OpenPopupAsync<MenuPopup>(root, At(.25f)));
+            MenuPopup last = Success(Gui.OpenPopupAsync<MenuPopup>(child, At(.75f)));
+            UniTask<GuiResult<OtherPopup>> failed = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.1f));
             loader.Loads[0].Fail("offline", 1);
             Assert.AreEqual(GuiStatus.Failed, failed.GetAwaiter().GetResult().Status);
             using CancellationTokenSource source = new();
-            UniTask<GuiResult<PopupOther>> canceled = Gui.OpenPopupAsync<PopupOther>(Gui, At(.1f), source.Token);
+            UniTask<GuiResult<OtherPopup>> canceled = Gui.OpenPopupAsync<OtherPopup>(Gui, At(.1f), source.Token);
             source.Cancel();
-            loader.Loads[1].Succeed(Prefab<PopupOther>());
+            loader.Loads[1].Succeed(Prefab<OtherPopup>());
             Assert.AreEqual(GuiStatus.Canceled, canceled.GetAwaiter().GetResult().Status);
-            foreach (PopupMenu popup in new[] { last, child, root })
+            foreach (MenuPopup popup in new[] { last, child, root })
             {
                 Assert.AreSame(popup, Gui.FocusedInterface);
                 Assert.AreSame(popup.GetComponentInChildren<Button>().gameObject, Events.currentSelectedGameObject);
@@ -517,7 +517,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("callback")]
-    public sealed class PopupCallback : PopupBase<System.Action>
+    public sealed class CallbackPopup : PopupBase<System.Action>
     {
         public event System.Action Hidden;
 
@@ -529,8 +529,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("popup")]
-    public sealed class PopupMenu : PopupBase { }
+    public sealed class MenuPopup : PopupBase { }
 
     [GuiContent("other")]
-    public sealed class PopupOther : PopupBase { }
+    public sealed class OtherPopup : PopupBase { }
 }

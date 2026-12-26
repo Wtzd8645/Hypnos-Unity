@@ -21,13 +21,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(Flags))] bool isGuiOwned, [ValueSource(nameof(Flags))] bool isBlocking)
         {
             Mouse mouse = AddDevice<Mouse>();
-            Prefab<ScreenMenu>("menu");
-            Prefab<DialogConfirm>("confirm");
-            Button(Prefab<WindowPanel>("panel"));
+            Prefab<MenuScreen>("menu");
+            Prefab<ConfirmDialog>("confirm");
+            Button(Prefab<PanelWindow>("panel"));
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(isGuiOwned ? Gui : screen));
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(dialog, isBlocking: isBlocking));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(isGuiOwned ? Gui : screen));
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(dialog, isBlocking: isBlocking));
             int clicks = 0;
             window.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
             Assert.Greater(Order(window), Order(dialog));
@@ -44,12 +44,12 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(Flags))] bool isBlocking)
         {
             Mouse mouse = AddDevice<Mouse>();
-            Button(Prefab<WindowSettings>("settings"));
-            Prefab<WindowPanel>("panel");
-            Prefab<PopupMenu>("popup");
+            Button(Prefab<SettingsWindow>("settings"));
+            Prefab<PanelWindow>("panel");
+            Prefab<MenuPopup>("popup");
             StartGui();
-            WindowSettings owner = Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 1, isBlocking: isBlocking));
-            WindowPanel child = Success(Gui.OpenWindowAsync<WindowPanel>(owner));
+            SettingsWindow owner = Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 1, isBlocking: isBlocking));
+            PanelWindow child = Success(Gui.OpenWindowAsync<PanelWindow>(owner));
             ((RectTransform)child.transform).anchoredPosition = Vector2.right * 150;
             int clicks = 0;
             owner.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
@@ -57,7 +57,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreEqual(1, clicks);
             Assert.AreSame(owner, Gui.FocusedInterface);
             Assert.Less(Order(owner), Order(child));
-            WindowPanel other = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            PanelWindow other = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             ((RectTransform)other.transform).anchoredPosition = Vector2.left * 150;
             yield return Click(mouse);
             Assert.AreEqual(2, clicks);
@@ -65,10 +65,10 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.Less(Order(other), Order(owner));
             Assert.Less(Order(owner), Order(child));
 
-            PopupMenu popup = Success(Gui.OpenPopupAsync<PopupMenu>(child, new PopupPlacement(Vector2.zero)));
-            WindowPanel front = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            MenuPopup popup = Success(Gui.OpenPopupAsync<MenuPopup>(child, new PopupPlacement(Vector2.zero)));
+            PanelWindow front = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             Assert.Greater(Order(front), Order(popup));
-            Assert.AreSame(owner, Success(Gui.OpenWindowAsync<WindowSettings, int>(front, 2, isBlocking: isBlocking)));
+            Assert.AreSame(owner, Success(Gui.OpenWindowAsync<SettingsWindow, int>(front, 2, isBlocking: isBlocking)));
             Assert.Less(Order(front), Order(owner));
             Assert.Less(Order(owner), Order(child));
             Assert.Less(Order(child), Order(popup));
@@ -78,28 +78,28 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator ScreenDialogAndPopupTakeFocusWithoutRaising()
         {
             Mouse mouse = AddDevice<Mouse>();
-            Button(Prefab<ScreenMenu>("menu"));
-            Button(Prefab<DialogConfirm>("confirm"));
-            Button(Prefab<PopupMenu>("popup"));
-            Prefab<WindowPanel>("panel");
+            Button(Prefab<MenuScreen>("menu"));
+            Button(Prefab<ConfirmDialog>("confirm"));
+            Button(Prefab<MenuPopup>("popup"));
+            Prefab<PanelWindow>("panel");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             ((RectTransform)window.transform).anchoredPosition = Vector2.right * 150;
             yield return PressBehindWindow(screen, window);
 
-            DialogConfirm first = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
-            DialogConfirm second = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(screen));
+            ConfirmDialog first = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
+            ConfirmDialog second = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(screen));
             Assert.Less(Order(first), Order(second));
-            window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            window = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             ((RectTransform)window.transform).anchoredPosition = Vector2.right * 150;
             yield return PressBehindWindow(second, window);
 
-            PopupMenu popup = Success(Gui.OpenPopupAsync<PopupMenu>(second, new PopupPlacement(Vector2.zero)));
-            window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            MenuPopup popup = Success(Gui.OpenPopupAsync<MenuPopup>(second, new PopupPlacement(Vector2.zero)));
+            window = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             yield return PressBehindWindow(popup, window);
 
-            IEnumerator PressBehindWindow(GuiInterface view, WindowPanel front)
+            IEnumerator PressBehindWindow(GuiInterface view, PanelWindow front)
             {
                 Assert.Less(Order(view), Order(front));
                 Assert.AreSame(front, Gui.FocusedInterface);
@@ -116,23 +116,23 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator ScreenRestorePreservesOrderIncludingHiddenCreationsAndPendingWindow()
         {
             ControlledLoader loader = new();
-            Prefab<ScreenMenu>("menu");
-            Prefab<ScreenMap>("map");
-            Prefab<WindowPanel>("panel");
-            Prefab<DialogConfirm>("confirm");
+            Prefab<MenuScreen>("menu");
+            Prefab<MapScreen>("map");
+            Prefab<PanelWindow>("panel");
+            Prefab<ConfirmDialog>("confirm");
             StartGui(loader);
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            DialogConfirm first = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(menu));
-            WindowPanel panel = Success(Gui.OpenWindowAsync<WindowPanel>(menu));
-            ScreenMap map = Success(Gui.OpenScreenAsync<ScreenMap, int>(1));
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
+            ConfirmDialog first = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(menu));
+            PanelWindow panel = Success(Gui.OpenWindowAsync<PanelWindow>(menu));
+            MapScreen map = Success(Gui.OpenScreenAsync<MapScreen, int>(1));
             Assert.IsFalse(panel.GetComponent<Canvas>().enabled);
-            UniTask<GuiResult<WindowSettings>> pending = Gui.OpenWindowAsync<WindowSettings, int>(menu, 1);
-            DialogConfirm hidden = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(menu));
-            loader.Loads[0].Succeed(Prefab<WindowSettings>());
-            WindowSettings slow = Success(pending);
+            UniTask<GuiResult<SettingsWindow>> pending = Gui.OpenWindowAsync<SettingsWindow, int>(menu, 1);
+            ConfirmDialog hidden = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(menu));
+            loader.Loads[0].Succeed(Prefab<SettingsWindow>());
+            SettingsWindow slow = Success(pending);
             Assert.IsFalse(hidden.GetComponent<Canvas>().enabled);
             Assert.IsFalse(slow.GetComponent<Canvas>().enabled);
-            WindowPanel other = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            PanelWindow other = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             map.CloseAsync().Forget();
             yield return Until(() => !map);
             Assert.IsTrue(hidden.GetComponent<Canvas>().enabled);
@@ -147,19 +147,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator DialogStaysInFrontWhenItsWindowReopensAndClosesWithIt(
             [ValueSource(nameof(Flags))] bool isGuiOwned, [ValueSource(nameof(Flags))] bool isBlocking)
         {
-            Prefab<ScreenMenu>("menu");
-            Prefab<WindowSettings>("settings");
-            Prefab<WindowPanel>("panel");
-            Prefab<DialogConfirm>("confirm");
+            Prefab<MenuScreen>("menu");
+            Prefab<SettingsWindow>("settings");
+            Prefab<PanelWindow>("panel");
+            Prefab<ConfirmDialog>("confirm");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
             IGuiOpener opener = isGuiOwned ? Gui : screen;
-            WindowSettings owner = Success(Gui.OpenWindowAsync<WindowSettings, int>(opener, 1, isBlocking: isBlocking));
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(owner));
+            SettingsWindow owner = Success(Gui.OpenWindowAsync<SettingsWindow, int>(opener, 1, isBlocking: isBlocking));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(owner));
             Assert.Greater(Order(dialog), Order(owner));
             Assert.AreSame(dialog, Gui.FocusedInterface);
-            WindowPanel other = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            Assert.AreSame(owner, Success(Gui.OpenWindowAsync<WindowSettings, int>(opener, 2, isBlocking: isBlocking)));
+            PanelWindow other = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            Assert.AreSame(owner, Success(Gui.OpenWindowAsync<SettingsWindow, int>(opener, 2, isBlocking: isBlocking)));
             Assert.Less(Order(other), Order(owner));
             Assert.Less(Order(owner), Order(dialog));
             Assert.AreSame(dialog, Gui.FocusedInterface);
@@ -173,21 +173,21 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [Values] bool isDialog)
         {
             ControlledLoader loader = new();
-            Prefab<WindowSettings>("settings");
-            Prefab<DialogConfirm>("confirm");
+            Prefab<SettingsWindow>("settings");
+            Prefab<ConfirmDialog>("confirm");
             StartGui(loader);
-            UniTask<GuiResult<WindowPanel>> pending = Gui.OpenWindowAsync<WindowPanel>(Gui);
+            UniTask<GuiResult<PanelWindow>> pending = Gui.OpenWindowAsync<PanelWindow>(Gui);
             GuiInterface blocker = isDialog
-                ? Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui))
-                : Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 1, isBlocking: true));
-            loader.Loads[0].Succeed(Prefab<WindowPanel>());
+                ? Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui))
+                : Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 1, isBlocking: true));
+            loader.Loads[0].Succeed(Prefab<PanelWindow>());
             Assert.Less(Order(Success(pending)), Order(blocker));
             Assert.AreSame(blocker, Gui.FocusedInterface);
 
-            WindowSettings owner = Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 2, isBlocking: true));
-            UniTask<GuiResult<PopupMenu>> popup = Gui.OpenPopupAsync<PopupMenu>(owner, new PopupPlacement(Vector2.zero));
-            Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 3, isBlocking: true));
-            loader.Loads[1].Succeed(Prefab<PopupMenu>());
+            SettingsWindow owner = Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 2, isBlocking: true));
+            UniTask<GuiResult<MenuPopup>> popup = Gui.OpenPopupAsync<MenuPopup>(owner, new PopupPlacement(Vector2.zero));
+            Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 3, isBlocking: true));
+            loader.Loads[1].Succeed(Prefab<MenuPopup>());
             Assert.Greater(Order(Success(popup)), Order(owner));
         }
 
@@ -196,27 +196,27 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Mouse mouse = AddDevice<Mouse>();
             Config.TooltipDelay = 0;
-            Prefab<CalloutHint>("hint");
-            Prefab<HudMeter>("meter");
-            Prefab<ScreenMenu>("menu");
-            Prefab<ToastSlow>("slow");
+            Prefab<HintCallout>("hint");
+            Prefab<MeterHud>("meter");
+            Prefab<MenuScreen>("menu");
+            Prefab<SlowToast>("slow");
             SnackbarPrefab();
-            Prefab<TooltipHelp>("help");
-            Button(Prefab<WindowPanel>("panel")).gameObject.AddComponent<UiTooltipTrigger>();
+            Prefab<HelpTooltip>("help");
+            Button(Prefab<PanelWindow>("panel")).gameObject.AddComponent<GuiTooltipTrigger>();
             StartGui();
             Gui.CalloutCamera = Child<Camera>(Events, "Camera_World");
             Transform target = Child<Transform>(Events, "Target_World");
             target.position = Vector3.forward * 10;
-            ToastSlow toast = Success(Gui.OpenToastAsync<ToastSlow>(Gui, 10));
-            SnackbarUndo bar = Success(Gui.OpenSnackbarAsync<SnackbarUndo>(Gui, 10));
-            WindowPanel panel = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            HudMeter hud = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 1));
-            CalloutHint hint = Success(Gui.OpenCalloutAsync<CalloutHint>(Gui, target));
-            panel.GetComponentInChildren<UiTooltipTrigger>().Configure<TooltipHelp>();
+            SlowToast toast = Success(Gui.OpenToastAsync<SlowToast>(Gui, 10));
+            UndoSnackbar bar = Success(Gui.OpenSnackbarAsync<UndoSnackbar>(Gui, 10));
+            PanelWindow panel = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            MeterHud hud = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 1));
+            HintCallout hint = Success(Gui.OpenCalloutAsync<HintCallout>(Gui, target));
+            panel.GetComponentInChildren<GuiTooltipTrigger>().Configure<HelpTooltip>();
             InputSystem.QueueStateEvent(mouse, new MouseState { position = panel.transform.position });
-            yield return Until(() => Instances<TooltipHelp>().Length == 1);
-            TooltipHelp tooltip = Instances<TooltipHelp>()[0];
+            yield return Until(() => Instances<HelpTooltip>().Length == 1);
+            HelpTooltip tooltip = Instances<HelpTooltip>()[0];
             Assert.Less(Order(hint), Order(hud));
             Assert.Less(Order(hud), Order(screen));
             Assert.Less(Order(screen), Order(panel));
@@ -235,19 +235,19 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public void LastUncanceledRequestPlacesSharedWindowBetweenNewerAndOlderDialogs()
         {
             ControlledLoader loader = new();
-            Prefab<DialogPrompt>("prompt");
+            Prefab<PromptDialog>("prompt");
             StartGui(loader);
-            UniTask<GuiResult<WindowSettings>> first = Gui.OpenWindowAsync<WindowSettings, int>(Gui, 1);
-            DialogPrompt earlier = Success(Gui.OpenDialogAsync<DialogPrompt, int>(Gui));
-            UniTask<GuiResult<WindowSettings>> second = Gui.OpenWindowAsync<WindowSettings, int>(Gui, 2);
-            DialogPrompt later = Success(Gui.OpenDialogAsync<DialogPrompt, int>(Gui));
+            UniTask<GuiResult<SettingsWindow>> first = Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 1);
+            PromptDialog earlier = Success(Gui.OpenDialogAsync<PromptDialog, int>(Gui));
+            UniTask<GuiResult<SettingsWindow>> second = Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 2);
+            PromptDialog later = Success(Gui.OpenDialogAsync<PromptDialog, int>(Gui));
             using CancellationTokenSource token = new();
-            UniTask<GuiResult<WindowSettings>> third = Gui.OpenWindowAsync<WindowSettings, int>(
+            UniTask<GuiResult<SettingsWindow>> third = Gui.OpenWindowAsync<SettingsWindow, int>(
                 Gui, 3, cancellationToken: token.Token);
             token.Cancel();
             Assert.AreEqual(GuiStatus.Canceled, third.GetAwaiter().GetResult().Status);
-            loader.Loads[0].Succeed(Prefab<WindowSettings>());
-            WindowSettings window = Success(first);
+            loader.Loads[0].Succeed(Prefab<SettingsWindow>());
+            SettingsWindow window = Success(first);
             Assert.AreSame(window, Success(second));
             Assert.Less(Order(earlier), Order(window));
             Assert.Less(Order(window), Order(later));
@@ -257,16 +257,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void RaisingHudLeavesOwnedWindowsInPlace()
         {
-            Prefab<HudHints>("hints");
-            Prefab<HudMeter>("meter");
-            Prefab<WindowPanel>("panel");
+            Prefab<HintsHud>("hints");
+            Prefab<MeterHud>("meter");
+            Prefab<PanelWindow>("panel");
             StartGui();
-            HudHints hints = Success(Gui.OpenHudAsync<HudHints>(Gui));
-            HudMeter meter = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 1));
-            WindowPanel child = Success(Gui.OpenWindowAsync<WindowPanel>(hints));
-            WindowPanel front = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
+            HintsHud hints = Success(Gui.OpenHudAsync<HintsHud>(Gui));
+            MeterHud meter = Success(Gui.OpenHudAsync<MeterHud, int>(Gui, 1));
+            PanelWindow child = Success(Gui.OpenWindowAsync<PanelWindow>(hints));
+            PanelWindow front = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
             Assert.Less(Order(hints), Order(meter));
-            Success(Gui.OpenHudAsync<HudHints>(Gui));
+            Success(Gui.OpenHudAsync<HintsHud>(Gui));
             Assert.Less(Order(meter), Order(hints));
             Assert.Less(Order(hints), Order(child));
             Assert.Less(Order(child), Order(front));

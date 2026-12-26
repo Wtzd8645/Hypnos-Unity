@@ -9,17 +9,17 @@ namespace Blanketmen.Hypnos.Resource
 {
     internal sealed class BundleStore
     {
-        private static readonly UnprotectedBundle Unprotected = new UnprotectedBundle();
+        private static readonly NoBundleProtection Unprotected = new NoBundleProtection();
 
-        private sealed class UnprotectedBundle : IBundleProtection
+        private sealed class NoBundleProtection : IBundleProtection
         {
             public string Id => string.Empty;
             public bool CanOpenPackagedFile => true;
 
-            public async UniTask<ProtectedBundle> OpenAsync(string location, uint crc)
+            public async UniTask<OpenedBundle> OpenAsync(string location, uint crc)
             {
                 AssetBundle bundle = await AssetBundle.LoadFromFileAsync(location, crc);
-                return bundle == null ? null : new ProtectedBundle(bundle);
+                return bundle == null ? null : new OpenedBundle(bundle);
             }
         }
 
@@ -27,7 +27,7 @@ namespace Blanketmen.Hypnos.Resource
         {
             public int users;
             public UniTaskCompletionSource<ResourceResult<AssetBundle>> ready;
-            public ProtectedBundle opened;
+            public OpenedBundle opened;
         }
 
         // Returns false only if the Play Mode session ends before the open request completes.
@@ -38,7 +38,7 @@ namespace Blanketmen.Hypnos.Resource
             try
             {
                 session.ThrowIfCancellationRequested();
-                UniTaskCompletionSource<ProtectedBundle> delivery = new UniTaskCompletionSource<ProtectedBundle>();
+                UniTaskCompletionSource<OpenedBundle> delivery = new UniTaskCompletionSource<OpenedBundle>();
                 using CancellationTokenRegistration registration = session.Register(() => delivery.TrySetCanceled(session));
                 DeliverAsync(protection.OpenAsync(location, crc), delivery, logCategory).Forget();
                 entry.opened = await delivery.Task;
@@ -56,10 +56,10 @@ namespace Blanketmen.Hypnos.Resource
 #if UNITY_EDITOR
         // Unity can discard an open request without completing it. Keep only the
         // handoff alive if the native request outlives the Play Mode session.
-        private static async UniTask DeliverAsync(UniTask<ProtectedBundle> opening,
-            UniTaskCompletionSource<ProtectedBundle> delivery, uint logCategory)
+        private static async UniTask DeliverAsync(UniTask<OpenedBundle> opening,
+            UniTaskCompletionSource<OpenedBundle> delivery, uint logCategory)
         {
-            ProtectedBundle opened;
+            OpenedBundle opened;
             try
             {
                 opened = await opening;
@@ -79,7 +79,7 @@ namespace Blanketmen.Hypnos.Resource
         }
 #endif
 
-        private static void Unload(ProtectedBundle opened)
+        private static void Unload(OpenedBundle opened)
         {
             ExceptionDispatchInfo failure = null;
             try
@@ -166,7 +166,7 @@ namespace Blanketmen.Hypnos.Resource
             string location = storage.GetLocation(file.Hash);
             if (location == null)
             {
-                return new ResourceResult<AssetBundle>(ResourceFailure.NotDownloaded);
+                return new ResourceResult<AssetBundle>(ResourceFailureReason.NotDownloaded);
             }
             CancellationToken session = EditorContent.PlayModeEnded;
             if (!protection.CanOpenPackagedFile)
@@ -184,7 +184,7 @@ namespace Blanketmen.Hypnos.Resource
             {
                 if (!await OpenBundleAsync(entry, protection, location, file.Crc.Value, session, logCategory))
                 {
-                    return new ResourceResult<AssetBundle>(ResourceFailure.Canceled);
+                    return new ResourceResult<AssetBundle>(ResourceFailureReason.Canceled);
                 }
             }
             catch (Exception error)
@@ -200,7 +200,7 @@ namespace Blanketmen.Hypnos.Resource
                 throw new InvalidOperationException($"Opening intact bundle '{file.Hash}' failed.", failure);
             }
             storage.MarkDamaged(file.Hash);
-            return new ResourceResult<AssetBundle>(ResourceFailure.FileDamaged);
+            return new ResourceResult<AssetBundle>(ResourceFailureReason.FileDamaged);
         }
 
         public void Release(string hash)

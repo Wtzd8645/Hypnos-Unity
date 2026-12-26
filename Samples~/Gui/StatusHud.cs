@@ -6,7 +6,7 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("Status", IsVisibleWithScreen = true)]
     public sealed class StatusHud : HudBase
     {
-        [SerializeField] private UiText status;
+        [SerializeField] private GuiText status;
 
         private Rect safeArea;
         private float timeScale = -1f;

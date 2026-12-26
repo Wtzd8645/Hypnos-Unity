@@ -63,7 +63,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         {
             foreach (string name in new[] { "First", "Second", "Protected", "Levels", "Data" })
             {
-                AssetGroupSettings group = Group(name, name == "Data" ? BundlingMode.RawFile : BundlingMode.Together);
+                AssetGroupConfig group = Group(name, name == "Data" ? BundlingMode.RawFile : BundlingMode.Together);
                 group.IsBuiltIn = true;
                 if (name == "Protected")
                 {

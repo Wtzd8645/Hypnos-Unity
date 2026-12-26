@@ -83,10 +83,10 @@ namespace Blanketmen.Hypnos.Chrono
             }
         }
 
-        public RemoteTimeSynchronizer CreateRemoteTimeSynchronizer(RemoteTimeOptions options = null)
+        public RemoteTimeSynchronizer CreateRemoteTimeSynchronizer(RemoteTimeConfig config = null)
         {
             RequireActive();
-            RemoteTimeSynchronizer synchronizer = new RemoteTimeSynchronizer(this, options ?? new RemoteTimeOptions());
+            RemoteTimeSynchronizer synchronizer = new RemoteTimeSynchronizer(this, config ?? new RemoteTimeConfig());
             synchronizers.Add(synchronizer);
             return synchronizer;
         }

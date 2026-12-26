@@ -133,7 +133,7 @@ namespace Blanketmen.Hypnos.Gui
             {
                 CollapseDropdowns(entry);
             }
-            foreach (UiTooltipTrigger trigger in entry.view.GetComponentsInChildren<UiTooltipTrigger>())
+            foreach (GuiTooltipTrigger trigger in entry.view.GetComponentsInChildren<GuiTooltipTrigger>())
             {
                 trigger.OnOwnerBlocked();
             }

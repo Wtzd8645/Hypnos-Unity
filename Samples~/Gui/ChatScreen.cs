@@ -16,12 +16,12 @@ namespace Blanketmen.Hypnos.Samples.Gui
             "Mia     /     See you at nine."
         };
 
-        [SerializeField] private UiList list;
-        [SerializeField] private UiButton jump;
-        [SerializeField] private UiButton add;
-        [SerializeField] private UiButton remove;
-        [SerializeField] private UiButton back;
-        [SerializeField] private UiText status;
+        [SerializeField] private GuiList list;
+        [SerializeField] private GuiButton jump;
+        [SerializeField] private GuiButton add;
+        [SerializeField] private GuiButton remove;
+        [SerializeField] private GuiButton back;
+        [SerializeField] private GuiText status;
 
         private readonly List<int> messages = new();
         private int nextId;
@@ -37,7 +37,7 @@ namespace Blanketmen.Hypnos.Samples.Gui
             {
                 if (item)
                 {
-                    item.GetComponentInChildren<UiButton>(true).onClick.RemoveAllListeners();
+                    item.GetComponentInChildren<GuiButton>(true).onClick.RemoveAllListeners();
                 }
             };
             list.ResetCount(messages.Count);
@@ -48,7 +48,7 @@ namespace Blanketmen.Hypnos.Samples.Gui
                     return;
                 }
                 int index = list.AnchorIndex + 1000;
-                list.ScrollTo(index < list.Count ? index : 0, UiAlignment.Start).Forget();
+                list.ScrollTo(index < list.Count ? index : 0, GuiAlignment.Start).Forget();
             });
             add.onClick.AddListener(() =>
             {
@@ -75,11 +75,11 @@ namespace Blanketmen.Hypnos.Samples.Gui
 
         private void Bind(int index, RectTransform item)
         {
-            item.GetComponentInChildren<UiButton>().onClick.AddListener(() => list.ScrollTo(index, UiAlignment.Center).Forget());
+            item.GetComponentInChildren<GuiButton>().onClick.AddListener(() => list.ScrollTo(index, GuiAlignment.Center).Forget());
             int id = messages[index];
             string text = Messages[(id - 1) % Messages.Length];
             item.sizeDelta = new Vector2(item.sizeDelta.x, text.Contains("\n") ? 106 : 74);
-            item.GetComponentInChildren<UiText>().text = $"<b>{id:0000}</b><indent=16%>{text}</indent>";
+            item.GetComponentInChildren<GuiText>().text = $"<b>{id:0000}</b><indent=16%>{text}</indent>";
         }
     }
 }

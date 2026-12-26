@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioCueTests : AudioTestFixture
+    public sealed class AudioCueTests : AudioFixture
     {
         [Test]
         public void EachPlaybackUsesTheSettingsAtRequestTime()

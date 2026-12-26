@@ -6,8 +6,8 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("Routes")]
     public sealed class RoutePopup : PopupBase<System.Action<string>>
     {
-        [SerializeField] private UiButton coast;
-        [SerializeField] private UiButton forest;
+        [SerializeField] private GuiButton coast;
+        [SerializeField] private GuiButton forest;
 
         protected override void OnParameters(System.Action<string> select)
         {

@@ -12,7 +12,7 @@ namespace Blanketmen.Hypnos.Chrono
 
         public event Action<double> Jumped;
 
-        private readonly RemoteTimeOptions options;
+        private readonly RemoteTimeConfig config;
         private readonly Queue<(double RoundTrip, double Offset)> samples = new Queue<(double, double)>();
         private ChronoManager manager;
 
@@ -34,10 +34,10 @@ namespace Blanketmen.Hypnos.Chrono
 
         private double OffsetDifference => targetOffset - offset - correctionRemainder;
 
-        internal RemoteTimeSynchronizer(ChronoManager manager, RemoteTimeOptions options)
+        internal RemoteTimeSynchronizer(ChronoManager manager, RemoteTimeConfig config)
         {
             this.manager = manager;
-            this.options = options;
+            this.config = config;
         }
 
         public bool AddSample(double remoteSeconds, double localSendSeconds, double localReceiveSeconds)
@@ -50,7 +50,7 @@ namespace Blanketmen.Hypnos.Chrono
             }
 
             lastReceiveSeconds = localReceiveSeconds;
-            if (samples.Count == options.SampleWindow)
+            if (samples.Count == config.SampleWindow)
             {
                 samples.Dequeue();
             }
@@ -76,7 +76,7 @@ namespace Blanketmen.Hypnos.Chrono
             }
 
             double change = OffsetDifference;
-            if (Math.Abs(change) > options.JumpThresholdSeconds)
+            if (Math.Abs(change) > config.JumpThresholdSeconds)
             {
                 ApplyTarget();
                 Jumped?.Invoke(change);
@@ -105,7 +105,7 @@ namespace Blanketmen.Hypnos.Chrono
 
             if (localSeconds > evaluationSeconds)
             {
-                double limit = options.SlewRateLimit * (localSeconds - evaluationSeconds);
+                double limit = config.SlewRateLimit * (localSeconds - evaluationSeconds);
                 double change = OffsetDifference;
                 if (Math.Abs(change) <= limit)
                 {

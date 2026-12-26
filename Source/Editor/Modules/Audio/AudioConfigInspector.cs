@@ -7,7 +7,7 @@ namespace Blanketmen.Hypnos.Editor.Audio
     [CustomEditor(typeof(AudioConfig))]
     internal sealed class AudioConfigInspector : UnityEditor.Editor
     {
-        private const string CheckMenu = EnvironmentConfig.ProjectDir + "Audio/Check Audio Cues";
+        private const string CheckMenu = HypnosEditorConfig.ProjectDir + "Audio/Check Audio Cues";
 
         [MenuItem(CheckMenu, true)]
         private static bool CanCheck() => Selection.activeObject is AudioConfig;

@@ -10,7 +10,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioPlaybackTests : AudioTestFixture
+    public sealed class AudioPlaybackTests : AudioFixture
     {
         private static readonly string[] Faults =
         {

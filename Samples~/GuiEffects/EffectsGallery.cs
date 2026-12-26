@@ -34,10 +34,10 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
             return image;
         }
 
-        private static UiText Label(Transform parent, string name, string text, float x, float y, float width,
+        private static GuiText Label(Transform parent, string name, string text, float x, float y, float width,
             float size, Color color, TextAlignmentOptions alignment = TextAlignmentOptions.Left)
         {
-            UiText label = Box(parent, name, x, y, width, size * 1.4f).gameObject.AddComponent<UiText>();
+            GuiText label = Box(parent, name, x, y, width, size * 1.4f).gameObject.AddComponent<GuiText>();
             label.fontSize = size;
             label.alignment = alignment;
             label.raycastTarget = false;
@@ -46,16 +46,16 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
             return label;
         }
 
-        private static Color Reference(UiBlendMode mode, float alpha)
+        private static Color Reference(GuiBlendMode mode, float alpha)
         {
             Color foreground = Source * alpha;
             Color result = mode switch
             {
-                UiBlendMode.Additive => foreground + Destination,
-                UiBlendMode.Screen => foreground + Destination * (Color.white - foreground),
-                UiBlendMode.Multiply => Color.Lerp(Destination, Destination * Source, alpha),
-                UiBlendMode.MultiplyDouble => Color.Lerp(Destination, 2 * Destination * Source, alpha),
-                UiBlendMode.Overlay => Destination * foreground + Destination,
+                GuiBlendMode.Additive => foreground + Destination,
+                GuiBlendMode.Screen => foreground + Destination * (Color.white - foreground),
+                GuiBlendMode.Multiply => Color.Lerp(Destination, Destination * Source, alpha),
+                GuiBlendMode.MultiplyDouble => Color.Lerp(Destination, 2 * Destination * Source, alpha),
+                GuiBlendMode.Overlay => Destination * foreground + Destination,
                 _ => foreground + Destination * (1 - alpha)
             };
             result.a = 1;
@@ -64,14 +64,14 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
 
         [SerializeField] private RenderPipelineAsset pipeline;
         [SerializeField] private Material graphicMaterial;
-        [SerializeField] private UiSoftMask softMaskPrefab;
-        [SerializeField] private UiInverseMask inverseMaskPrefab;
-        [SerializeField] private UiParticle particlePrefab;
-        [SerializeField] private UiSpriteCrop cropPrefab;
+        [SerializeField] private GuiSoftMask softMaskPrefab;
+        [SerializeField] private GuiInverseMask inverseMaskPrefab;
+        [SerializeField] private GuiParticle particlePrefab;
+        [SerializeField] private GuiSpriteCrop cropPrefab;
 
         private readonly List<Object> owned = new();
         private readonly List<RectTransform> movingContents = new();
-        private readonly List<UiShapeMask> animatedMasks = new();
+        private readonly List<GuiShapeMask> animatedMasks = new();
         private readonly List<CanvasGroup> blends = new();
         private readonly List<Image> references = new();
         private RenderPipelineAsset previousPipeline;
@@ -81,7 +81,7 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
         private Sprite artwork;
         private Material sparks;
         private Canvas particleCanvas;
-        private UiText visibility;
+        private GuiText visibility;
         private float elapsed;
 
         private void Awake()
@@ -129,7 +129,7 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
 
             // Briefly release the two moving masks, then fade the blends alongside their references.
             float cycle = elapsed % 12;
-            foreach (UiShapeMask mask in animatedMasks)
+            foreach (GuiShapeMask mask in animatedMasks)
             {
                 mask.enabled = cycle < 5 || cycle >= 7;
             }
@@ -141,7 +141,7 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
                     blends[i].alpha = opacity;
                     for (int step = 0; step < 3; ++step)
                     {
-                        references[i * 3 + step].color = Reference((UiBlendMode)i, step * 0.5f * opacity).gamma;
+                        references[i * 3 + step].color = Reference((GuiBlendMode)i, step * 0.5f * opacity).gamma;
                     }
                 }
             }
@@ -247,7 +247,7 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
             string[] names = { "Normal", "Premultiplied", "Additive", "Screen", "Multiply", "Double multiply", "Overlay" };
             for (int row = 0; row < names.Length; ++row)
             {
-                UiBlendMode mode = (UiBlendMode)row;
+                GuiBlendMode mode = (GuiBlendMode)row;
                 RectTransform line = Box(panel, "Group_" + mode, 0, -126 + row * 56, 600, 48);
                 Label(line, "Label_Mode", names[row], -189, 0, 202, 20, Ink);
                 Patch(line, "Background_Blend", 12, 0, 168, 40, Destination.gamma);
@@ -255,7 +255,7 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
                 for (int step = 0; step < 3; ++step)
                 {
                     float alpha = step * 0.5f;
-                    Color source = mode == UiBlendMode.Premultiplied ? Source * alpha : Source;
+                    Color source = mode == GuiBlendMode.Premultiplied ? Source * alpha : Source;
                     source.a = alpha;
                     pixels.SetPixel(step, 0, source);
                     references.Add(Patch(line, "Image_Reference" + step, 144 + step * 56, 0, 56, 40,
@@ -263,7 +263,7 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
                 }
                 pixels.Apply();
                 Material material = Own(new Material(graphicMaterial));
-                UiGraphicShader.SetBlendMode(material, mode);
+                GuiGraphicShader.SetBlendMode(material, mode);
                 RawImage strip = Box(line, "Image_Blend", 12, 0, 168, 40).gameObject.AddComponent<RawImage>();
                 blends.Add(strip.gameObject.AddComponent<CanvasGroup>());
                 strip.texture = pixels;
@@ -288,11 +288,11 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
                 RectTransform clip = Box(stencil.transform, "Container_Clip", 0, 0, 300, 132);
                 clip.gameObject.AddComponent<RectMask2D>();
                 clip.gameObject.AddComponent<CanvasGroup>().alpha = 0.94f;
-                UiShapeMask prefab = isInverse ? inverseMaskPrefab : softMaskPrefab;
-                UiShapeMask effect = Instantiate(prefab, clip, false);
+                GuiShapeMask prefab = isInverse ? inverseMaskPrefab : softMaskPrefab;
+                GuiShapeMask effect = Instantiate(prefab, clip, false);
                 effect.name = prefab.name;
                 effect.Shape = aperture;
-                UiText font = effect.GetComponentInChildren<UiText>();
+                GuiText font = effect.GetComponentInChildren<GuiText>();
                 if (isMoving)
                 {
                     animatedMasks.Add(effect);
@@ -301,7 +301,7 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
                 effect.GetComponentInChildren<Image>().sprite = artwork;
                 font.font = primary;
                 font.fontSharedMaterial = primary.material;
-                Emit(effect.GetComponentInChildren<UiParticle>(), isMoving, 19);
+                Emit(effect.GetComponentInChildren<GuiParticle>(), isMoving, 19);
             }
         }
 
@@ -338,14 +338,14 @@ namespace Blanketmen.Hypnos.Samples.GuiEffects
 
         private Transform Particles(Transform parent, string name, float x, bool isMoving, int count)
         {
-            UiParticle graphic = Instantiate(particlePrefab, parent, false);
+            GuiParticle graphic = Instantiate(particlePrefab, parent, false);
             graphic.name = name;
             graphic.rectTransform.anchoredPosition = new Vector2(x, 0);
             Emit(graphic, isMoving, count);
             return graphic.transform;
         }
 
-        private void Emit(UiParticle graphic, bool isMoving, int count)
+        private void Emit(GuiParticle graphic, bool isMoving, int count)
         {
             ParticleSystem system = graphic.GetComponent<ParticleSystem>();
             ParticleSystem.TextureSheetAnimationModule sheet = system.textureSheetAnimation;

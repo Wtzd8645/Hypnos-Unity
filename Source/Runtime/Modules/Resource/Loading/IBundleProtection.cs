@@ -27,16 +27,16 @@ namespace Blanketmen.Hypnos.Resource
         /// everything acquired by the attempt and propagate unexpected errors.
         /// On success transfer the bundle and any retained resources to the module.
         /// </summary>
-        UniTask<ProtectedBundle> OpenAsync(string location, uint crc);
+        UniTask<OpenedBundle> OpenAsync(string location, uint crc);
     }
 
-    public sealed class ProtectedBundle : IDisposable
+    public sealed class OpenedBundle : IDisposable
     {
         private IDisposable retainedResources;
 
         public AssetBundle Bundle { get; }
 
-        public ProtectedBundle(AssetBundle bundle, IDisposable retainedResources = null)
+        public OpenedBundle(AssetBundle bundle, IDisposable retainedResources = null)
         {
             Bundle = bundle != null ? bundle : throw new ArgumentNullException(nameof(bundle));
             this.retainedResources = retainedResources;

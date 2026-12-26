@@ -8,18 +8,18 @@ namespace Blanketmen.Hypnos.Resource
 {
     internal sealed class ContentTransfer
     {
-        private readonly ResourceOptions options;
+        private readonly ResourceConfig config;
         private readonly ContentStorage storage;
         private readonly string hash;
 
-        public ContentTransfer(ResourceOptions options, ContentStorage storage, string hash)
+        public ContentTransfer(ResourceConfig config, ContentStorage storage, string hash)
         {
-            this.options = options;
+            this.config = config;
             this.storage = storage;
             this.hash = hash;
         }
 
-        public async UniTask<ResourceFailure> RunAsync(ContentFile file, CancellationToken token, Func<bool> isNeeded)
+        public async UniTask<ResourceFailureReason> RunAsync(ContentFile file, CancellationToken token, Func<bool> isNeeded)
         {
             try
             {
@@ -31,13 +31,13 @@ namespace Blanketmen.Hypnos.Resource
                 // A preceding canceled transfer may have committed while this one waited.
                 if (storage.IsLocal(hash))
                 {
-                    return ResourceFailure.None;
+                    return ResourceFailureReason.None;
                 }
                 long length = storage.GetPartialLength(hash);
                 if (length == file.Size && storage.HasPartial(hash))
                 {
-                    ResourceFailure verified = await VerifyAsync(file);
-                    if (verified != ResourceFailure.FileDamaged)
+                    ResourceFailureReason verified = await VerifyAsync(file);
+                    if (verified != ResourceFailureReason.FileDamaged)
                     {
                         return verified;
                     }
@@ -50,7 +50,7 @@ namespace Blanketmen.Hypnos.Resource
             }
             catch (Exception error) when (StorageErrors.IsInsufficientSpace(error))
             {
-                return ResourceFailure.InsufficientSpace;
+                return ResourceFailureReason.InsufficientSpace;
             }
             catch (Exception error) when (!(error is OperationCanceledException && token.IsCancellationRequested))
             {
@@ -58,17 +58,17 @@ namespace Blanketmen.Hypnos.Resource
             }
         }
 
-        private async UniTask<ResourceFailure> RetryAsync(Func<UniTask<(ResourceFailure failure, bool shouldRetry)>> attempt,
+        private async UniTask<ResourceFailureReason> RetryAsync(Func<UniTask<(ResourceFailureReason failure, bool shouldRetry)>> attempt,
             CancellationToken token, Func<bool> isNeeded)
         {
-            for (int remaining = options.RetryCount; ; remaining--)
+            for (int remaining = config.RetryCount; ; remaining--)
             {
                 token.ThrowIfCancellationRequested();
                 if (!isNeeded())
                 {
-                    return ResourceFailure.Canceled;
+                    return ResourceFailureReason.Canceled;
                 }
-                (ResourceFailure failure, bool shouldRetry) = await attempt();
+                (ResourceFailureReason failure, bool shouldRetry) = await attempt();
                 if (!shouldRetry || remaining == 0)
                 {
                     return failure;
@@ -76,13 +76,13 @@ namespace Blanketmen.Hypnos.Resource
             }
         }
 
-        private async UniTask<(ResourceFailure failure, bool shouldRetry)> FetchManifestAsync(CancellationToken token)
+        private async UniTask<(ResourceFailureReason failure, bool shouldRetry)> FetchManifestAsync(CancellationToken token)
         {
             using MemoryStream manifest = new MemoryStream();
             ContentSourceResult response = await FetchAsync(0, _ => manifest, token);
             if (response != ContentSourceResult.Completed)
             {
-                return (ResourceFailure.DownloadFailed, response != ContentSourceResult.FileNotFound);
+                return (ResourceFailureReason.DownloadFailed, response != ContentSourceResult.FileNotFound);
             }
             byte[] bytes = await UniTask.RunOnThreadPool(() =>
             {
@@ -90,17 +90,17 @@ namespace Blanketmen.Hypnos.Resource
                 return ContentHash.Compute(received) == hash ? received : null;
             });
             token.ThrowIfCancellationRequested();
-            return bytes == null ? (ResourceFailure.FileDamaged, true)
+            return bytes == null ? (ResourceFailureReason.FileDamaged, true)
                 : (await UniTask.RunOnThreadPool(() => storage.SaveManifest(hash, bytes)), false);
         }
 
-        private async UniTask<(ResourceFailure failure, bool shouldRetry)> FetchFileAsync(ContentFile file, CancellationToken token)
+        private async UniTask<(ResourceFailureReason failure, bool shouldRetry)> FetchFileAsync(ContentFile file, CancellationToken token)
         {
             ContentSourceResult response = await FetchAsync(storage.GetPartialLength(hash),
                 start => storage.OpenPartial(hash, start), token);
             if (response == ContentSourceResult.FileNotFound)
             {
-                return (ResourceFailure.DownloadFailed, false);
+                return (ResourceFailureReason.DownloadFailed, false);
             }
             if (response == ContentSourceResult.OffsetUnavailable)
             {
@@ -108,16 +108,16 @@ namespace Blanketmen.Hypnos.Resource
             }
             else if (storage.GetPartialLength(hash) >= file.Size && storage.HasPartial(hash))
             {
-                ResourceFailure failure = await VerifyAsync(file);
-                return (failure, failure == ResourceFailure.FileDamaged);
+                ResourceFailureReason failure = await VerifyAsync(file);
+                return (failure, failure == ResourceFailureReason.FileDamaged);
             }
-            return (ResourceFailure.DownloadFailed, true);
+            return (ResourceFailureReason.DownloadFailed, true);
         }
 
-        private async UniTask<ResourceFailure> VerifyAsync(ContentFile file)
+        private async UniTask<ResourceFailureReason> VerifyAsync(ContentFile file)
         {
-            ResourceFailure failure = await UniTask.RunOnThreadPool(() => storage.CommitPartial(file));
-            if (failure == ResourceFailure.FileDamaged)
+            ResourceFailureReason failure = await UniTask.RunOnThreadPool(() => storage.CommitPartial(file));
+            if (failure == ResourceFailureReason.FileDamaged)
             {
                 storage.DiscardPartial(hash);
             }
@@ -126,7 +126,7 @@ namespace Blanketmen.Hypnos.Resource
 
         private async UniTask<ContentSourceResult> FetchAsync(long offset, Func<long, Stream> open, CancellationToken token)
         {
-            if (options.ContentSource == null)
+            if (config.ContentSource == null)
             {
                 throw new InvalidOperationException("No content source was supplied.");
             }
@@ -136,7 +136,7 @@ namespace Blanketmen.Hypnos.Resource
             Exception sourceError = null;
             try
             {
-                response = await options.ContentSource.FetchAsync(hash, offset, receiver, token);
+                response = await config.ContentSource.FetchAsync(hash, offset, receiver, token);
                 bool isValid = response switch
                 {
                     ContentSourceResult.Completed => receiver.Start.HasValue,

@@ -7,8 +7,8 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("TrailPopup")]
     public sealed class TrailPopup : PopupBase<System.Action<string>>
     {
-        [SerializeField] private UiButton routes;
-        [SerializeField] private UiButton close;
+        [SerializeField] private GuiButton routes;
+        [SerializeField] private GuiButton close;
 
         private System.Action<string> onClosed;
         private string selection;

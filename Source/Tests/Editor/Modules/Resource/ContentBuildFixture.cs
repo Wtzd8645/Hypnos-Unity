@@ -47,10 +47,10 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             }
         }
 
-        protected AssetGroupSettings Group(string name, BundlingMode mode = BundlingMode.Together)
+        protected AssetGroupConfig Group(string name, BundlingMode mode = BundlingMode.Together)
         {
             AssetDatabase.CreateFolder(root, name);
-            AssetGroupSettings group = ScriptableObject.CreateInstance<AssetGroupSettings>();
+            AssetGroupConfig group = ScriptableObject.CreateInstance<AssetGroupConfig>();
             group.GroupName = name;
             group.Folder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(root + "/" + name);
             group.Mode = mode;

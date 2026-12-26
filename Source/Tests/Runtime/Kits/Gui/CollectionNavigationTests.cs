@@ -16,9 +16,9 @@ namespace Blanketmen.Hypnos.Tests.Gui
     [Category("Behavior")]
     public sealed class CollectionNavigationTests : CollectionFixture
     {
-        private UiList Buttons()
+        private GuiList Buttons()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ItemTemplate.gameObject.AddComponent<Button>().targetGraphic = list.ItemTemplate.gameObject.AddComponent<Image>();
             list.ResetCount(25);
             Events.SetSelectedGameObject(Items[0].gameObject);
@@ -50,7 +50,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator WheelKeepsSelectionAndNextMoveContinuesAtSameRecord()
         {
-            UiList list = Buttons();
+            GuiList list = Buttons();
             GameObject first = Items[0].gameObject;
             yield return Point(Vector2.zero);
             yield return Point(Vector2.zero, false, -1440);
@@ -67,10 +67,10 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator MovingBackFromJustOutsideTheViewportContinuesToEarlierRecord()
         {
-            UiList list = Buttons();
+            GuiList list = Buttons();
             yield return null;
             Events.SetSelectedGameObject(Items[3].gameObject);
-            list.ScrollTo(4, UiAlignment.Start, false).Forget();
+            list.ScrollTo(4, GuiAlignment.Start, false).Forget();
             Assert.AreSame(Items[3].gameObject, Events.currentSelectedGameObject);
             yield return Press(GamepadButton.DpadUp);
             Assert.AreSame(Items[2].gameObject, Events.currentSelectedGameObject);
@@ -80,7 +80,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator GridMovesAlongColumnThenAcrossLastPartialRow()
         {
-            UiGrid grid = Collection<UiGrid>(false, 3);
+            GuiGrid grid = Collection<GuiGrid>(false, 3);
             grid.ItemTemplate.gameObject.AddComponent<Button>();
             grid.ResetCount(20);
             Events.SetSelectedGameObject(Items[2].gameObject);
@@ -98,7 +98,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator PointerPressDoesNotMovePartialItemEvenWithADirectionHeld()
         {
-            UiList list = Buttons();
+            GuiList list = Buttons();
             list.ItemTemplate.sizeDelta = new Vector2(40, 44);
             list.Binding += (index, item) => item.sizeDelta = new Vector2(200, 44);
             list.ResetCount(20);
@@ -117,7 +117,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator TallItemRevealsSelectedControl()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             list.ItemTemplate.sizeDelta = new Vector2(200, 400);
             RectTransform control = (RectTransform)Button(list.ItemTemplate).transform;
             control.sizeDelta = new Vector2(60, 30);
@@ -133,7 +133,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator EditingTextStaysOnItsRecordWhenScrolledAway()
         {
-            UiList list = Collection<UiList>();
+            GuiList list = Collection<GuiList>();
             TMP_InputField template = InputField(list.ItemTemplate);
             ((RectTransform)template.transform).sizeDelta = new Vector2(120, 35);
             Keyboard keyboard = AddDevice<Keyboard>();
@@ -153,7 +153,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             };
             InputSystem.QueueTextEvent(keyboard, 'A');
             yield return Until(() => input.text == "A");
-            list.ScrollTo(80, UiAlignment.Start, false).Forget();
+            list.ScrollTo(80, GuiAlignment.Start, false).Forget();
             yield return null;
             Assert.AreSame(input, Items[2].GetComponentInChildren<TMP_InputField>());
             Assert.IsTrue(input.isFocused);

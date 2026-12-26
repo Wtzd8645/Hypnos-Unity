@@ -1,4 +1,4 @@
-Shader "Hypnos/UI/Graphic"
+Shader "Hypnos/Gui/Graphic"
 {
     Properties
     {
@@ -44,7 +44,7 @@ Shader "Hypnos/UI/Graphic"
             #pragma fragment Fragment
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
             #pragma multi_compile_local _ UNITY_UI_ALPHACLIP
-            #include "UiCoverage.cginc"
+            #include "GuiCoverage.cginc"
             float4 _Color, _TextureSampleAdd;
             float _Mode, _Grayscale, _Width, _Height, _Source;
 
@@ -75,5 +75,5 @@ Shader "Hypnos/UI/Graphic"
             ENDCG
         }
     }
-    CustomEditor "Blanketmen.Hypnos.Editor.Gui.UiGraphicShaderInspector"
+    CustomEditor "Blanketmen.Hypnos.Editor.Gui.GuiGraphicShaderInspector"
 }

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioCategoryTests : AudioTestFixture
+    public sealed class AudioCategoryTests : AudioFixture
     {
         [Test]
         public void CategoryVolumeMultipliesCueAndFadeForCurrentAndFuturePlaybacksOnly()

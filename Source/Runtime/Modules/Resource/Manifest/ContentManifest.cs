@@ -19,7 +19,7 @@ namespace Blanketmen.Hypnos.Resource
             {
                 if (reader.ReadInt32() != FormatVersion)
                 {
-                    return new ResourceResult<ContentManifest>(ResourceFailure.UnsupportedManifestFormat);
+                    return new ResourceResult<ContentManifest>(ResourceFailureReason.UnsupportedManifestFormat);
                 }
 
                 ContentManifest manifest = ReadBody(reader);
@@ -31,9 +31,9 @@ namespace Blanketmen.Hypnos.Resource
             catch (Exception error) when (error is IOException || error is ArgumentException || error is FormatException)
             {
                 // The only input is an in-memory payload. Invalid lengths, encoding and duplicate keys are damage.
-                return new ResourceResult<ContentManifest>(ResourceFailure.FileDamaged);
+                return new ResourceResult<ContentManifest>(ResourceFailureReason.FileDamaged);
             }
-            return new ResourceResult<ContentManifest>(ResourceFailure.FileDamaged);
+            return new ResourceResult<ContentManifest>(ResourceFailureReason.FileDamaged);
         }
 
         internal static bool IsValidAssetId(string id)

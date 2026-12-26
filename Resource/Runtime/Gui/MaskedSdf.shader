@@ -1,4 +1,4 @@
-Shader "Hypnos/UI/Masked SDF"
+Shader "Hypnos/Gui/Masked SDF"
 {
     Properties
     {
@@ -53,7 +53,7 @@ Shader "Hypnos/UI/Masked SDF"
             #pragma fragment Fragment
             #pragma multi_compile_local _ UNITY_UI_CLIP_RECT
             #pragma multi_compile_local _ UNITY_UI_ALPHACLIP
-            #include "UiCoverage.cginc"
+            #include "GuiCoverage.cginc"
 
             float4 _FaceColor, _UnderlayColor, _OutlineColor, _MainTex_TexelSize;
             float _FaceDilate, _WeightNormal, _WeightBold, _GradientScale;

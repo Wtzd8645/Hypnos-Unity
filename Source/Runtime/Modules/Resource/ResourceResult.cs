@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Blanketmen.Hypnos.Resource
 {
-    public enum ResourceFailure
+    public enum ResourceFailureReason
     {
         None,
         NoCurrentVersion,
@@ -21,10 +21,10 @@ namespace Blanketmen.Hypnos.Resource
 
     public class ResourceResult
     {
-        public ResourceFailure Failure { get; }
-        public bool IsSuccess => Failure == ResourceFailure.None;
+        public ResourceFailureReason Failure { get; }
+        public bool IsSuccess => Failure == ResourceFailureReason.None;
 
-        internal ResourceResult(ResourceFailure failure = ResourceFailure.None)
+        internal ResourceResult(ResourceFailureReason failure = ResourceFailureReason.None)
         {
             Failure = failure;
         }
@@ -40,7 +40,7 @@ namespace Blanketmen.Hypnos.Resource
             Value = value;
         }
 
-        internal ResourceResult(ResourceFailure failure) : base(failure)
+        internal ResourceResult(ResourceFailureReason failure) : base(failure)
         {
         }
     }
@@ -53,7 +53,7 @@ namespace Blanketmen.Hypnos.Resource
         /// <summary>May be set on success. The new version remains active.</summary>
         public Exception CleanupFailure { get; }
 
-        internal ActivationResult(ResourceFailure failure = ResourceFailure.None,
+        internal ActivationResult(ResourceFailureReason failure = ResourceFailureReason.None,
             IReadOnlyList<string> heldAssetIds = null, Exception cleanupFailure = null) : base(failure)
         {
             HeldAssetIds = heldAssetIds ?? Array.Empty<string>();

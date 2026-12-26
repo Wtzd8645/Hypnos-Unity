@@ -12,8 +12,8 @@ namespace Blanketmen.Hypnos.Network
         internal override int ReceiveCapacity => MaxFrameSize;
 
         public TcpMessageClient(IFrameCodec<TFrameMetadata> frameCodec, IMessageCodec<TMessage, TFrameMetadata> messageCodec,
-            TcpOptions options = null)
-            : base(options ?? new TcpOptions())
+            TcpConfig config = null)
+            : base(config ?? new TcpConfig())
         {
             pipeline = new MessagePipeline<TMessage, TFrameMetadata>(this, frameCodec, messageCodec, OnReceived);
         }

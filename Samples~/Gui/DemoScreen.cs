@@ -9,7 +9,7 @@ namespace Blanketmen.Hypnos.Samples.Gui
     public sealed class DemoScreen : ScreenBase
     {
         [SerializeField] private DemoButton template;
-        [SerializeField] private UiText feedback;
+        [SerializeField] private GuiText feedback;
 
         private bool isOpening;
 

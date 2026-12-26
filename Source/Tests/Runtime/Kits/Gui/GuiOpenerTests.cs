@@ -23,18 +23,18 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [Test]
         public void MissingUnopenedOrForeignOpenerNeverStartsLoading()
         {
-            WindowPanel template = Prefab<WindowPanel>();
-            Prefab<PopupMenu>("popup");
+            PanelWindow template = Prefab<PanelWindow>();
+            Prefab<MenuPopup>("popup");
             StartGui();
             GuiManager other = Gui;
-            PopupMenu foreign = Success(other.OpenPopupAsync<PopupMenu>(other, default));
+            MenuPopup foreign = Success(other.OpenPopupAsync<MenuPopup>(other, default));
             other.Dispose();
             ControlledLoader loader = new();
             StartGui(loader);
-            Assert.Throws<System.ArgumentNullException>(() => Gui.OpenAndWaitAsync<DialogPrompt, int>(null));
-            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenWindowAsync<WindowPanel>(template).GetAwaiter().GetResult().Status);
-            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenWindowAsync<WindowPanel>(other).GetAwaiter().GetResult().Status);
-            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenWindowAsync<WindowPanel>(foreign).GetAwaiter().GetResult().Status);
+            Assert.Throws<System.ArgumentNullException>(() => Gui.OpenAndWaitAsync<PromptDialog, int>(null));
+            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenWindowAsync<PanelWindow>(template).GetAwaiter().GetResult().Status);
+            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenWindowAsync<PanelWindow>(other).GetAwaiter().GetResult().Status);
+            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenWindowAsync<PanelWindow>(foreign).GetAwaiter().GetResult().Status);
             Assert.IsEmpty(loader.Loads);
         }
 
@@ -43,47 +43,47 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Config.SnackbarLimit = Config.ToastLimit = 5;
             Config.SnackbarDuration = Config.ToastDuration = 60;
-            Prefab<ScreenMenu>("menu");
-            Prefab<WindowPanel>("panel");
-            Prefab<HudMeter>("meter");
-            Prefab<DialogPrompt>("prompt");
-            Prefab<PopupMenu>("popup");
-            Prefab<CalloutHint>("hint");
-            Prefab<ToastSlow>("slow");
+            Prefab<MenuScreen>("menu");
+            Prefab<PanelWindow>("panel");
+            Prefab<MeterHud>("meter");
+            Prefab<PromptDialog>("prompt");
+            Prefab<MenuPopup>("popup");
+            Prefab<HintCallout>("hint");
+            Prefab<SlowToast>("slow");
             SnackbarPrefab();
             StartGui();
             Gui.CalloutCamera = Child<Camera>(Events, "Camera_World");
             Transform target = Child<Transform>(Events, "Target_Hero");
             target.position = Vector3.forward * 10;
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(screen));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(screen));
             IGuiOpener opener = source switch
             {
                 Source.Gui => Gui,
                 Source.Screen => screen,
                 Source.Window => window,
-                Source.Hud => Success(Gui.OpenHudAsync<HudMeter, int>(window, 0)),
-                Source.Dialog => Success(Gui.OpenDialogAsync<DialogPrompt, int>(window)),
-                Source.Popup => Success(Gui.OpenPopupAsync<PopupMenu>(window, default)),
-                Source.Callout => Success(Gui.OpenCalloutAsync<CalloutHint>(window, target)),
-                Source.Toast => Success(Gui.OpenToastAsync<ToastSlow>(window)),
-                Source.Snackbar => Success(Gui.OpenSnackbarAsync<SnackbarUndo>(window)),
+                Source.Hud => Success(Gui.OpenHudAsync<MeterHud, int>(window, 0)),
+                Source.Dialog => Success(Gui.OpenDialogAsync<PromptDialog, int>(window)),
+                Source.Popup => Success(Gui.OpenPopupAsync<MenuPopup>(window, default)),
+                Source.Callout => Success(Gui.OpenCalloutAsync<HintCallout>(window, target)),
+                Source.Toast => Success(Gui.OpenToastAsync<SlowToast>(window)),
+                Source.Snackbar => Success(Gui.OpenSnackbarAsync<UndoSnackbar>(window)),
                 _ => throw new System.ArgumentOutOfRangeException(nameof(source))
             };
 
-            HudMeter hud = Success(Gui.OpenHudAsync<HudMeter, int>(opener, 1));
-            WindowPanel panel = Success(Gui.OpenWindowAsync<WindowPanel>(opener));
-            DialogPrompt dialog = Success(Gui.OpenDialogAsync<DialogPrompt, int>(opener));
-            PopupMenu popup = Success(Gui.OpenPopupAsync<PopupMenu>(opener, default));
+            MeterHud hud = Success(Gui.OpenHudAsync<MeterHud, int>(opener, 1));
+            PanelWindow panel = Success(Gui.OpenWindowAsync<PanelWindow>(opener));
+            PromptDialog dialog = Success(Gui.OpenDialogAsync<PromptDialog, int>(opener));
+            MenuPopup popup = Success(Gui.OpenPopupAsync<MenuPopup>(opener, default));
             GuiInterface[] opened =
             {
                 hud, panel, dialog, popup,
-                Success(Gui.OpenCalloutAsync<CalloutHint>(opener, target)),
-                Success(Gui.OpenToastAsync<ToastSlow>(opener)),
-                Success(Gui.OpenSnackbarAsync<SnackbarUndo>(opener))
+                Success(Gui.OpenCalloutAsync<HintCallout>(opener, target)),
+                Success(Gui.OpenToastAsync<SlowToast>(opener)),
+                Success(Gui.OpenSnackbarAsync<UndoSnackbar>(opener))
             };
 
-            if (opener is CalloutHint hint)
+            if (opener is HintCallout hint)
             {
                 Assert.IsTrue(popup.GetComponent<Canvas>().enabled);
                 target.gameObject.SetActive(false);
@@ -99,7 +99,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
                 foreach (GuiInterface item in opened)
                 {
                     bool shouldClose = source == Source.Hud ||
-                        item is PopupMenu && source is Source.Dialog or Source.Popup or Source.Callout;
+                        item is MenuPopup && source is Source.Dialog or Source.Popup or Source.Callout;
                     Assert.AreEqual(shouldClose, item == null, item.GetType().Name + " after opener closes");
                 }
             }
@@ -124,17 +124,17 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator WindowOwnsDialogsAndWindowsOpenedThroughDialogAndPopup()
         {
-            Prefab<ScreenMenu>("menu");
-            Prefab<WindowPanel>("panel");
-            Prefab<DialogPrompt>("prompt");
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuScreen>("menu");
+            Prefab<PanelWindow>("panel");
+            Prefab<PromptDialog>("prompt");
+            Prefab<MenuPopup>("popup");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(screen));
-            DialogPrompt first = Success(Gui.OpenDialogAsync<DialogPrompt, int>(window));
-            PopupMenu menu = Success(Gui.OpenPopupAsync<PopupMenu>(first, default));
-            DialogPrompt next = Success(Gui.OpenDialogAsync<DialogPrompt, int>(menu));
-            WindowPanel panel = Success(Gui.OpenWindowAsync<WindowPanel>(menu));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(screen));
+            PromptDialog first = Success(Gui.OpenDialogAsync<PromptDialog, int>(window));
+            MenuPopup menu = Success(Gui.OpenPopupAsync<MenuPopup>(first, default));
+            PromptDialog next = Success(Gui.OpenDialogAsync<PromptDialog, int>(menu));
+            PanelWindow panel = Success(Gui.OpenWindowAsync<PanelWindow>(menu));
             UniTask close = first.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsTrue(!menu && next && panel);
@@ -147,17 +147,17 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator GuiOwnedOpenerLeavesWindowAcrossScreenSwitchAndClose(
             [ValueSource(nameof(Flags))] bool isPopup)
         {
-            Prefab<ScreenMenu>("menu");
-            Prefab<ScreenMap>("map");
-            Prefab<WindowPanel>("panel");
-            Prefab<DialogPrompt>("prompt");
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuScreen>("menu");
+            Prefab<MapScreen>("map");
+            Prefab<PanelWindow>("panel");
+            Prefab<PromptDialog>("prompt");
+            Prefab<MenuPopup>("popup");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            GuiInterface opener = isPopup ? Success(Gui.OpenPopupAsync<PopupMenu>(Gui, default))
-                : Success(Gui.OpenDialogAsync<DialogPrompt, int>(Gui));
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(opener));
-            Success(Gui.OpenScreenAsync<ScreenMap, int>(1));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            GuiInterface opener = isPopup ? Success(Gui.OpenPopupAsync<MenuPopup>(Gui, default))
+                : Success(Gui.OpenDialogAsync<PromptDialog, int>(Gui));
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(opener));
+            Success(Gui.OpenScreenAsync<MapScreen, int>(1));
             Assert.IsFalse(screen.GetComponent<Canvas>().enabled);
             Assert.IsTrue(window.GetComponent<Canvas>().enabled);
             UniTask close = opener.CloseAsync();
@@ -168,15 +168,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ReopeningThroughPopupKeepsSelfOutOfOwnershipAndAcceptsAnotherWindow()
         {
-            Prefab<ScreenMenu>("menu");
-            Prefab<WindowSettings>("settings");
-            Prefab<WindowPanel>("panel");
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuScreen>("menu");
+            Prefab<SettingsWindow>("settings");
+            Prefab<PanelWindow>("panel");
+            Prefab<MenuPopup>("popup");
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowSettings settings = Success(Gui.OpenWindowAsync<WindowSettings, int>(screen, 1));
-            PopupMenu menu = Success(Gui.OpenPopupAsync<PopupMenu>(settings, default));
-            Assert.AreSame(settings, Success(Gui.OpenWindowAsync<WindowSettings, int>(menu, 2)));
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            SettingsWindow settings = Success(Gui.OpenWindowAsync<SettingsWindow, int>(screen, 1));
+            MenuPopup menu = Success(Gui.OpenPopupAsync<MenuPopup>(settings, default));
+            Assert.AreSame(settings, Success(Gui.OpenWindowAsync<SettingsWindow, int>(menu, 2)));
             UniTask close = menu.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsTrue(settings);
@@ -184,10 +184,10 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsFalse(settings);
 
-            settings = Success(Gui.OpenWindowAsync<WindowSettings, int>(Gui, 3));
-            WindowPanel panel = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            menu = Success(Gui.OpenPopupAsync<PopupMenu>(panel, default));
-            Assert.AreSame(settings, Success(Gui.OpenWindowAsync<WindowSettings, int>(menu, 4)));
+            settings = Success(Gui.OpenWindowAsync<SettingsWindow, int>(Gui, 3));
+            PanelWindow panel = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            menu = Success(Gui.OpenPopupAsync<MenuPopup>(panel, default));
+            Assert.AreSame(settings, Success(Gui.OpenWindowAsync<SettingsWindow, int>(menu, 4)));
             close = menu.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsTrue(settings);
@@ -201,14 +201,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(Flags))] bool isGuiOwned, [ValueSource(nameof(Flags))] bool isViaPopup)
         {
             Mouse mouse = AddDevice<Mouse>();
-            Prefab<ScreenMenu>("menu");
-            Button(Prefab<DialogPrompt>("prompt"));
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuScreen>("menu");
+            Button(Prefab<PromptDialog>("prompt"));
+            Prefab<MenuPopup>("popup");
             StartGui();
-            IGuiOpener opener = isGuiOwned ? Gui : Success(Gui.OpenScreenAsync<ScreenMenu>());
-            DialogPrompt first = Success(Gui.OpenDialogAsync<DialogPrompt, int>(opener));
-            GuiInterface nextOpener = isViaPopup ? Success(Gui.OpenPopupAsync<PopupMenu>(first, default)) : first;
-            DialogPrompt next = Success(Gui.OpenDialogAsync<DialogPrompt, int>(nextOpener));
+            IGuiOpener opener = isGuiOwned ? Gui : Success(Gui.OpenScreenAsync<MenuScreen>());
+            PromptDialog first = Success(Gui.OpenDialogAsync<PromptDialog, int>(opener));
+            GuiInterface nextOpener = isViaPopup ? Success(Gui.OpenPopupAsync<MenuPopup>(first, default)) : first;
+            PromptDialog next = Success(Gui.OpenDialogAsync<PromptDialog, int>(nextOpener));
             UniTask<GuiResult<int>> wait = next.WaitAsync();
             int clicks = 0;
             next.GetComponentInChildren<Button>().onClick.AddListener(() => ++clicks);
@@ -230,16 +230,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator MenuCanRequestAChoiceDuringInitializationAndImmediatelyCloseItself(
             [ValueSource(nameof(Flags))] bool shouldCloseWindow)
         {
-            Prefab<WindowPanel>("panel");
-            Prefab<PopupConfirmation>("confirmation");
-            Prefab<DialogPrompt>("prompt");
+            Prefab<PanelWindow>("panel");
+            Prefab<ConfirmationPopup>("confirmation");
+            Prefab<PromptDialog>("prompt");
             StartGui();
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            PopupConfirmation menu = Success(Gui.OpenPopupAsync<PopupConfirmation>(window, default));
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            ConfirmationPopup menu = Success(Gui.OpenPopupAsync<ConfirmationPopup>(window, default));
             UniTask<GuiResult<int>> wait = menu.Choice;
             yield return Until(() => !menu);
             Assert.IsFalse(wait.Status.IsCompleted());
-            DialogPrompt dialog = (DialogPrompt)Gui.FocusedInterface;
+            PromptDialog dialog = (PromptDialog)Gui.FocusedInterface;
             if (shouldCloseWindow)
             {
                 window.CloseAsync().Forget();
@@ -260,16 +260,16 @@ namespace Blanketmen.Hypnos.Tests.Gui
             [ValueSource(nameof(Flags))] bool isLoading)
         {
             ControlledLoader loader = new();
-            DialogPrompt template = Prefab<DialogPrompt>();
+            PromptDialog template = Prefab<PromptDialog>();
             template.gameObject.AddComponent<ControlledTransition>().shouldHoldEntrance = true;
-            Prefab<PopupMenu>("popup");
+            Prefab<MenuPopup>("popup");
             StartGui(loader);
-            PopupMenu menu = Success(Gui.OpenPopupAsync<PopupMenu>(Gui, default));
-            UniTask<GuiResult<int>> wait = Gui.OpenAndWaitAsync<DialogPrompt, int>(menu);
+            MenuPopup menu = Success(Gui.OpenPopupAsync<MenuPopup>(Gui, default));
+            UniTask<GuiResult<int>> wait = Gui.OpenAndWaitAsync<PromptDialog, int>(menu);
             if (!isLoading)
             {
                 loader.Loads[0].Succeed(template);
-                Assert.AreEqual(1, Instances<DialogPrompt>()[0].GetComponent<ControlledTransition>().Entrances);
+                Assert.AreEqual(1, Instances<PromptDialog>()[0].GetComponent<ControlledTransition>().Entrances);
             }
             UniTask close = menu.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
@@ -279,7 +279,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
                 loader.Loads[0].Succeed(template);
             }
             Assert.IsFalse(wait.Status.IsCompleted());
-            DialogPrompt dialog = Instances<DialogPrompt>()[0];
+            PromptDialog dialog = Instances<PromptDialog>()[0];
             dialog.GetComponent<ControlledTransition>().Complete();
             yield return Until(() => Gui.FocusedInterface == dialog);
             dialog.Submit(7);
@@ -290,39 +290,39 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator ClosingAndDestroyedMenuCanOpenSiblingsButCannotOwnNewPopups()
         {
-            Prefab<WindowPanel>("panel");
-            Prefab<PopupMenu>("popup").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
-            Prefab<DialogPrompt>("prompt");
+            Prefab<PanelWindow>("panel");
+            Prefab<MenuPopup>("popup").gameObject.AddComponent<ControlledTransition>().shouldHoldExit = true;
+            Prefab<PromptDialog>("prompt");
             StartGui();
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            UniTask<GuiResult<PopupMenu>> opening = Gui.OpenPopupAsync<PopupMenu>(window, default);
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            UniTask<GuiResult<MenuPopup>> opening = Gui.OpenPopupAsync<MenuPopup>(window, default);
             yield return Until(() => opening.Status.IsCompleted());
-            PopupMenu menu = Success(opening);
+            MenuPopup menu = Success(opening);
             UniTask close = menu.CloseAsync();
             Assert.IsTrue(menu.GetComponent<ControlledTransition>().IsExiting);
-            DialogPrompt during = Success(Gui.OpenDialogAsync<DialogPrompt, int>(menu));
+            PromptDialog during = Success(Gui.OpenDialogAsync<PromptDialog, int>(menu));
             menu.GetComponent<ControlledTransition>().Complete();
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsFalse(menu);
-            DialogPrompt after = Success(Gui.OpenDialogAsync<DialogPrompt, int>(menu));
-            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenPopupAsync<PopupMenu>(menu, default).GetAwaiter().GetResult().Status);
+            PromptDialog after = Success(Gui.OpenDialogAsync<PromptDialog, int>(menu));
+            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenPopupAsync<MenuPopup>(menu, default).GetAwaiter().GetResult().Status);
             Assert.IsTrue(during && after);
             close = window.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsTrue(!during && !after);
-            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenDialogAsync<DialogPrompt, int>(menu).GetAwaiter().GetResult().Status);
+            Assert.AreEqual(GuiStatus.Canceled, Gui.OpenDialogAsync<PromptDialog, int>(menu).GetAwaiter().GetResult().Status);
         }
 
         [UnityTest]
         public IEnumerator OnlyWindowCloseCancelsPendingLoadThroughMenuAndReleasesLateContent()
         {
-            Prefab<WindowPanel>("panel");
-            Prefab<PopupMenu>("popup");
+            Prefab<PanelWindow>("panel");
+            Prefab<MenuPopup>("popup");
             ControlledLoader loader = new();
             StartGui(loader);
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            PopupMenu menu = Success(Gui.OpenPopupAsync<PopupMenu>(window, default));
-            UniTask<GuiResult<DialogPrompt>> opening = Gui.OpenDialogAsync<DialogPrompt, int>(menu);
+            PanelWindow window = Success(Gui.OpenWindowAsync<PanelWindow>(Gui));
+            MenuPopup menu = Success(Gui.OpenPopupAsync<MenuPopup>(window, default));
+            UniTask<GuiResult<PromptDialog>> opening = Gui.OpenDialogAsync<PromptDialog, int>(menu);
             UniTask close = menu.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
             Assert.IsFalse(opening.Status.IsCompleted());
@@ -330,26 +330,26 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Until(() => close.Status.IsCompleted() && opening.Status.IsCompleted());
             Assert.AreEqual(GuiStatus.Canceled, opening.GetAwaiter().GetResult().Status);
             Assert.IsTrue(loader.Loads[0].Token.IsCancellationRequested);
-            loader.Loads[0].Succeed(Prefab<DialogPrompt>());
+            loader.Loads[0].Succeed(Prefab<PromptDialog>());
             Assert.AreEqual(1, loader.Loads[0].Releases);
-            Assert.IsEmpty(Instances<DialogPrompt>());
+            Assert.IsEmpty(Instances<PromptDialog>());
         }
 
         [UnityTest]
         public IEnumerator WindowOpenedOnTooltipShowClosesWithTheControlsWindow()
         {
             Config.TooltipDelay = 0;
-            Prefab<ScreenMenu>("menu");
-            Button(Prefab<WindowPanel>("panel")).gameObject.AddComponent<UiTooltipTrigger>();
-            Prefab<TooltipSettings>("settingsTip");
-            Button(Prefab<WindowSettings>("settings"));
+            Prefab<MenuScreen>("menu");
+            Button(Prefab<PanelWindow>("panel")).gameObject.AddComponent<GuiTooltipTrigger>();
+            Prefab<SettingsTooltip>("settingsTip");
+            Button(Prefab<SettingsWindow>("settings"));
             StartGui();
-            ScreenMenu screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            WindowPanel panel = Success(Gui.OpenWindowAsync<WindowPanel>(screen));
-            panel.GetComponentInChildren<UiTooltipTrigger>().Configure<TooltipSettings>();
-            yield return Until(() => Gui.FocusedInterface is WindowSettings);
-            WindowSettings settings = (WindowSettings)Gui.FocusedInterface;
-            yield return Until(() => Instances<TooltipSettings>().Length == 0);
+            MenuScreen screen = Success(Gui.OpenScreenAsync<MenuScreen>());
+            PanelWindow panel = Success(Gui.OpenWindowAsync<PanelWindow>(screen));
+            panel.GetComponentInChildren<GuiTooltipTrigger>().Configure<SettingsTooltip>();
+            yield return Until(() => Gui.FocusedInterface is SettingsWindow);
+            SettingsWindow settings = (SettingsWindow)Gui.FocusedInterface;
+            yield return Until(() => Instances<SettingsTooltip>().Length == 0);
             Assert.IsTrue(settings);
             UniTask close = panel.CloseAsync();
             yield return Until(() => close.Status.IsCompleted());
@@ -358,20 +358,20 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("confirmation")]
-    public sealed class PopupConfirmation : PopupBase
+    public sealed class ConfirmationPopup : PopupBase
     {
         public UniTask<GuiResult<int>> Choice { get; private set; }
 
         protected override void OnInitialize()
         {
-            Choice = Gui.OpenAndWaitAsync<DialogPrompt, int>(this);
+            Choice = Gui.OpenAndWaitAsync<PromptDialog, int>(this);
             CloseAsync().Forget();
         }
     }
 
     [GuiContent("settingsTip")]
-    public sealed class TooltipSettings : TooltipBase
+    public sealed class SettingsTooltip : TooltipBase
     {
-        protected override void OnShow() => Gui.OpenWindowAsync<WindowSettings, int>(this, 1).Forget();
+        protected override void OnShow() => Gui.OpenWindowAsync<SettingsWindow, int>(this, 1).Forget();
     }
 }

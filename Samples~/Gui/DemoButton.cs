@@ -5,10 +5,10 @@ using UnityEngine.UI;
 
 namespace Blanketmen.Hypnos.Samples.Gui
 {
-    public sealed class DemoButton : UiButton
+    public sealed class DemoButton : GuiButton
     {
-        [SerializeField] private UiText label;
-        [SerializeField] private UiText hint;
+        [SerializeField] private GuiText label;
+        [SerializeField] private GuiText hint;
 
         internal void SetLabels(string title, string action)
         {

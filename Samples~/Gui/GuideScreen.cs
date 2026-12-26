@@ -7,11 +7,11 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("Guide")]
     public sealed class GuideScreen : ScreenBase
     {
-        [SerializeField] private UiPagedScrollView pager;
-        [SerializeField] private UiButton previous;
-        [SerializeField] private UiButton next;
-        [SerializeField] private UiButton back;
-        [SerializeField] private UiText dots;
+        [SerializeField] private GuiPagedScrollView pager;
+        [SerializeField] private GuiButton previous;
+        [SerializeField] private GuiButton next;
+        [SerializeField] private GuiButton back;
+        [SerializeField] private GuiText dots;
 
         protected override void OnInitialize()
         {

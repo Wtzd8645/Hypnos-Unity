@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioMusicTests : AudioTestFixture
+    public sealed class AudioMusicTests : AudioFixture
     {
         [Test]
         public void ConsecutiveSwitchesCrossfadeInTwoDimensionsAndLeaveOnlyTheLastTrack()

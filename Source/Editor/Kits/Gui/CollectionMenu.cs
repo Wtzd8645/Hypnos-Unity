@@ -30,7 +30,7 @@ namespace Blanketmen.Hypnos.Editor.Gui
         internal static GameObject CreateViewport(string role)
         {
             GameObject root = CreateRoot(role, new Vector2(320, 240));
-            root.AddComponent<UiNonDrawingGraphic>();
+            root.AddComponent<GuiNonDrawingGraphic>();
             root.AddComponent<RectMask2D>();
             return root;
         }

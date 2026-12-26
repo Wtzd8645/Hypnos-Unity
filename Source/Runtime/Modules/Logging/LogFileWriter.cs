@@ -35,11 +35,11 @@ namespace Blanketmen.Hypnos.LogManagement
         private readonly byte[] header;
         private FileStream stream;
 
-        internal LogFileWriter(LogOptions options)
+        internal LogFileWriter(LogConfig config)
         {
-            directory = options.DirectoryPath;
-            maxFileBytes = options.MaxFileBytes;
-            maxTotalBytes = options.MaxTotalBytes;
+            directory = config.DirectoryPath;
+            maxFileBytes = config.MaxFileBytes;
+            maxTotalBytes = config.MaxTotalBytes;
             header = LogFormat.Header();
         }
 

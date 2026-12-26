@@ -48,13 +48,13 @@ namespace Blanketmen.Hypnos.Tests.Network
         public void ClientAndServerExchangeIndependentMessagesWithOptionalHeaderFieldsAndTrailers()
         {
             using NetworkManager manager = new NetworkManager();
-            TcpOptions options = new TcpOptions { MaxFrameSize = 7 };
+            TcpConfig config = new TcpConfig { MaxFrameSize = 7 };
             TestMessageCodec outgoing = new TestMessageCodec();
             TestMessageCodec replies = new TestMessageCodec();
             TcpMessageClient<TestMessage, byte> client = new TcpMessageClient<TestMessage, byte>(
-                new VariableFrameCodec(), outgoing, options);
+                new VariableFrameCodec(), outgoing, config);
             TcpMessageServer<TestMessage, byte> server = new TcpMessageServer<TestMessage, byte>(
-                new VariableFrameCodec(), replies, options);
+                new VariableFrameCodec(), replies, config);
             List<string> values = new List<string>();
             int caller = Environment.CurrentManagedThreadId;
             TestMessage source = new TestMessage(0, "ABCDEF");
@@ -229,14 +229,14 @@ namespace Blanketmen.Hypnos.Tests.Network
         public void PendingSendLimitsApplyToEachConnectionAndToTheirCombinedUsage(bool isPerConnection, bool isByteLimit)
         {
             // Each first send occupies one slot and four wire bytes. Tighten only the selected limit.
-            TcpOptions options = new TcpOptions
+            TcpConfig config = new TcpConfig
             {
                 MaxFrameSize = 8,
                 MaxPendingSends = 4,
                 MaxPendingSendBytes = 24,
                 PerConnection = new TcpLimits { MaxPendingSends = 4, MaxPendingSendBytes = 24 }
             };
-            TcpLimits limits = isPerConnection ? options.PerConnection : options;
+            TcpLimits limits = isPerConnection ? config.PerConnection : config;
             if (isByteLimit)
             {
                 limits.MaxPendingSendBytes = isPerConnection ? 4 : 8;
@@ -250,7 +250,7 @@ namespace Blanketmen.Hypnos.Tests.Network
             using ManualResetEventSlim resume = new ManualResetEventSlim();
             using TcpClient first = new TcpClient();
             using TcpClient second = new TcpClient();
-            using MessageServerProbe probe = new MessageServerProbe(BlockingReader(entered, resume), options: options);
+            using MessageServerProbe probe = new MessageServerProbe(BlockingReader(entered, resume), config: config);
             ConnectionHandle a = probe.Connect(first);
             ConnectionHandle b = probe.Connect(second);
             TestMessage oneByteFrame = new TestMessage(0, "");

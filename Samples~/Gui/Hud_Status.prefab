@@ -338,7 +338,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 77f9019873145ac4a84f644712db9652, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.UiText
+  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.GuiText
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -964,7 +964,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9f66be83b213a234f907ba697bac258d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.UiSafeArea
+  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.GuiSafeArea
 --- !u!1 &8566944299319092933
 GameObject:
   m_ObjectHideFlags: 0

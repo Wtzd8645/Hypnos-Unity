@@ -30,14 +30,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator EveryCalloutUsesTheFinalCameraAndTargetPositionOfThisFrame()
         {
-            Prefab<CalloutHint>("hint");
-            Prefab<HudHints>("hints");
+            Prefab<HintCallout>("hint");
+            Prefab<HintsHud>("hints");
             StartGui();
             Gui.CalloutCamera = camera;
             Vector3 offset = Vector3.up;
-            CalloutHint first = Success(Gui.OpenCalloutAsync<CalloutHint>(Gui, target, offset));
-            CalloutHint second = Success(Gui.OpenCalloutAsync<CalloutHint>(Gui, target));
-            HudHints hud = Success(Gui.OpenHudAsync<HudHints>(Gui));
+            HintCallout first = Success(Gui.OpenCalloutAsync<HintCallout>(Gui, target, offset));
+            HintCallout second = Success(Gui.OpenCalloutAsync<HintCallout>(Gui, target));
+            HintsHud hud = Success(Gui.OpenHudAsync<HintsHud>(Gui));
             Assert.Less(Order(first), Order(hud));
             CameraMotion motion = camera.gameObject.AddComponent<CameraMotion>();
             motion.target = target;
@@ -64,15 +64,15 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator HiddenWorldConditionsComposeWithOwnershipAndNeverReplayEntrance()
         {
-            Prefab<CalloutHint>("hint").gameObject.AddComponent<ControlledTransition>();
-            Prefab<ScreenMenu>("menu");
-            Prefab<ScreenMap>("map");
+            Prefab<HintCallout>("hint").gameObject.AddComponent<ControlledTransition>();
+            Prefab<MenuScreen>("menu");
+            Prefab<MapScreen>("map");
             StartGui();
             Gui.CalloutCamera = camera;
-            ScreenMenu owner = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            UniTask<GuiResult<CalloutHint>> opening = Gui.OpenCalloutAsync<CalloutHint>(owner, target);
+            MenuScreen owner = Success(Gui.OpenScreenAsync<MenuScreen>());
+            UniTask<GuiResult<HintCallout>> opening = Gui.OpenCalloutAsync<HintCallout>(owner, target);
             yield return Until(() => opening.Status.IsCompleted());
-            CalloutHint hint = Success(opening);
+            HintCallout hint = Success(opening);
             Canvas canvas = hint.GetComponent<Canvas>();
             foreach (Vector3 position in new[] { Vector3.back, new Vector3(100, 0, 10) })
             {
@@ -87,7 +87,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             yield return Until(() => canvas.enabled);
             target.gameObject.SetActive(false);
             yield return Until(() => !canvas.enabled);
-            ScreenMap map = Success(Gui.OpenScreenAsync<ScreenMap, int>(1));
+            MapScreen map = Success(Gui.OpenScreenAsync<MapScreen, int>(1));
             target.gameObject.SetActive(true);
             yield return null;
             Assert.IsFalse(canvas.enabled);
@@ -102,7 +102,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
         [UnityTest]
         public IEnumerator MoveTransitionDoesNotSnapBackWhenProjectionIsRestored()
         {
-            CalloutHint template = Prefab<CalloutHint>("hint");
+            HintCallout template = Prefab<HintCallout>("hint");
             GuiMoveTransition move = template.gameObject.AddComponent<GuiMoveTransition>();
             using (UnityEditor.SerializedObject settings = new UnityEditor.SerializedObject(move))
             {
@@ -111,10 +111,10 @@ namespace Blanketmen.Hypnos.Tests.Gui
             }
             StartGui();
             Gui.CalloutCamera = camera;
-            UniTask<GuiResult<CalloutHint>> opening = Gui.OpenCalloutAsync<CalloutHint>(Gui, target);
+            UniTask<GuiResult<HintCallout>> opening = Gui.OpenCalloutAsync<HintCallout>(Gui, target);
             target.position += Vector3.right;
             yield return Until(() => opening.Status.IsCompleted());
-            CalloutHint hint = Success(opening);
+            HintCallout hint = Success(opening);
             AssertProjection(hint, camera, target.position);
             target.position += Vector3.right;
             yield return null;
@@ -142,5 +142,5 @@ namespace Blanketmen.Hypnos.Tests.Gui
     }
 
     [GuiContent("hint")]
-    public sealed class CalloutHint : CalloutBase { }
+    public sealed class HintCallout : CalloutBase { }
 }

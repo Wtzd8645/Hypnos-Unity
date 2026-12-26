@@ -22,11 +22,11 @@ namespace Blanketmen.Hypnos.Tests.Network
         internal readonly List<(ConnectionHandle handle, DisconnectInfo info)> disconnected =
             new List<(ConnectionHandle, DisconnectInfo)>();
 
-        internal MessageServerProbe(IFrameCodec<byte> frames = null, TestMessageCodec messages = null, TcpOptions options = null)
+        internal MessageServerProbe(IFrameCodec<byte> frames = null, TestMessageCodec messages = null, TcpConfig config = null)
         {
             this.messages = messages ?? new TestMessageCodec();
             server = new TcpMessageServer<TestMessage, byte>(frames ?? new VariableFrameCodec(), this.messages,
-                options ?? new TcpOptions { MaxFrameSize = 7 });
+                config ?? new TcpConfig { MaxFrameSize = 7 });
             server.Connected += handle => connections.Add(handle);
             server.Received += (handle, message) => received.Add((handle, message.kind, message.text));
             server.Disconnected += (handle, info) => disconnected.Add((handle, info));

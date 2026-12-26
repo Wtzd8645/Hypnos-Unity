@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioContentTests : AudioTestFixture, IPrebuildSetup
+    public sealed class AudioContentTests : AudioFixture, IPrebuildSetup
     {
         private const string MixerPath = "Packages/com.blanketmen.hypnos/Resource/Tests/Audio/Test.mixer";
         private const string DirectoryPath = "Library/HypnosAudioTests";

@@ -7,10 +7,10 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("Settings")]
     public sealed class SettingsScreen : ScreenBase
     {
-        [SerializeField] private UiTabBar tabs;
+        [SerializeField] private GuiTabBar tabs;
         [SerializeField] private RectTransform[] pages;
-        [SerializeField] private UiButton template;
-        [SerializeField] private UiButton back;
+        [SerializeField] private GuiButton template;
+        [SerializeField] private GuiButton back;
 
         protected override void OnInitialize()
         {
@@ -27,8 +27,8 @@ namespace Blanketmen.Hypnos.Samples.Gui
                 return;
             }
             string setting = index switch { 0 => "Show paths", 1 => "Trail alerts", _ => "Large labels" };
-            UiButton toggle = Instantiate(template, page, false);
-            UiText label = toggle.GetComponentInChildren<UiText>(true);
+            GuiButton toggle = Instantiate(template, page, false);
+            GuiText label = toggle.GetComponentInChildren<GuiText>(true);
             bool isEnabled = true;
             void Refresh() => label.text = $"{setting}     /     {(isEnabled ? "On" : "Off")}";
             toggle.onClick.AddListener(() =>

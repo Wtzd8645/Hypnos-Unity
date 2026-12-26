@@ -18,7 +18,7 @@ namespace Blanketmen.Hypnos.Resource
             public CancellationTokenSource cancellation;
             public bool hasFinished;
             public UniTaskCompletionSource stopped;
-            public ResourceFailure failure;
+            public ResourceFailureReason failure;
             public ExceptionDispatchInfo error;
 
             public Job((string hash, bool isManifest) key, ContentFile file)
@@ -81,7 +81,7 @@ namespace Blanketmen.Hypnos.Resource
             }
         }
 
-        private readonly ResourceOptions options;
+        private readonly ResourceConfig config;
         private readonly ContentStorage storage;
         private readonly List<Request> requests = new List<Request>();
         private readonly Dictionary<(string hash, bool isManifest), Job> jobs = new Dictionary<(string, bool), Job>();
@@ -95,9 +95,9 @@ namespace Blanketmen.Hypnos.Resource
         // Cleanup must retain files needed by outstanding requests.
         public IEnumerable<string> FilesInUse => requests.SelectMany(request => request.files).Select(file => file.Hash).Concat(running);
 
-        public ContentDownloads(ResourceOptions options, ContentStorage storage)
+        public ContentDownloads(ResourceConfig config, ContentStorage storage)
         {
-            this.options = options;
+            this.config = config;
             this.storage = storage;
         }
 
@@ -113,7 +113,7 @@ namespace Blanketmen.Hypnos.Resource
             IReadOnlyCollection<ContentFile> files = SelectFiles(manifest, scope);
             if (files == null)
             {
-                return new ResourceResult<long>(ResourceFailure.ContentNotFound);
+                return new ResourceResult<long>(ResourceFailureReason.ContentNotFound);
             }
 
             long required = 0;
@@ -138,7 +138,7 @@ namespace Blanketmen.Hypnos.Resource
             IReadOnlyCollection<ContentFile> files = SelectFiles(manifest, scope);
             if (files == null)
             {
-                return new ResourceResult(ResourceFailure.ContentNotFound);
+                return new ResourceResult(ResourceFailureReason.ContentNotFound);
             }
             Request request = new Request(manifest.VersionId, priority, files, cancellationToken);
             foreach (ContentFile file in files)
@@ -175,7 +175,7 @@ namespace Blanketmen.Hypnos.Resource
             job.users++;
         }
 
-        private async UniTask<ResourceFailure> ExecuteAsync(Request request, Action<DownloadProgress> progress)
+        private async UniTask<ResourceFailureReason> ExecuteAsync(Request request, Action<DownloadProgress> progress)
         {
             activeRequests++;
             requests.Add(request);
@@ -186,14 +186,14 @@ namespace Blanketmen.Hypnos.Resource
                 {
                     if (IsStopping || request.token.IsCancellationRequested)
                     {
-                        return ResourceFailure.Canceled;
+                        return ResourceFailureReason.Canceled;
                     }
                     Schedule();
                     bool isComplete = true;
                     foreach (Job job in request.jobs)
                     {
                         job.error?.Throw();
-                        if (job.failure != ResourceFailure.None)
+                        if (job.failure != ResourceFailureReason.None)
                         {
                             return job.failure;
                         }
@@ -205,11 +205,11 @@ namespace Blanketmen.Hypnos.Resource
                     }
                     if (IsStopping || request.token.IsCancellationRequested)
                     {
-                        return ResourceFailure.Canceled;
+                        return ResourceFailureReason.Canceled;
                     }
                     if (isComplete)
                     {
-                        return ResourceFailure.None;
+                        return ResourceFailureReason.None;
                     }
                     await UniTask.Yield();
                 }
@@ -326,14 +326,14 @@ namespace Blanketmen.Hypnos.Resource
             isScheduling = true;
             try
             {
-                while (!IsStopping && running.Count < options.MaxConcurrentDownloads)
+                while (!IsStopping && running.Count < config.MaxConcurrentDownloads)
                 {
                     Job next = null;
                     int priority = int.MinValue;
                     foreach (Request request in requests)
                     {
                         if (request.token.IsCancellationRequested || next != null && request.priority <= priority ||
-                            request.jobs.Any(job => job.error != null || job.failure != ResourceFailure.None))
+                            request.jobs.Any(job => job.error != null || job.failure != ResourceFailureReason.None))
                         {
                             continue;
                         }
@@ -363,13 +363,13 @@ namespace Blanketmen.Hypnos.Resource
         {
             try
             {
-                ContentTransfer transfer = new ContentTransfer(options, storage, job.key.hash);
+                ContentTransfer transfer = new ContentTransfer(config, storage, job.key.hash);
                 job.failure = await transfer.RunAsync(job.file, job.cancellation.Token, () =>
                     !IsStopping && requests.Any(request => !request.token.IsCancellationRequested && request.jobs.Contains(job)));
             }
             catch (OperationCanceledException) when (job.cancellation.IsCancellationRequested)
             {
-                job.failure = ResourceFailure.Canceled;
+                job.failure = ResourceFailureReason.Canceled;
             }
             catch (Exception error)
             {

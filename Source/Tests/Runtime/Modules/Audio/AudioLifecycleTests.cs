@@ -9,7 +9,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.Audio
 {
     [Category("Behavior")]
-    public sealed class AudioLifecycleTests : AudioTestFixture
+    public sealed class AudioLifecycleTests : AudioFixture
     {
         private static bool ContainsFailure(Exception error, Exception expected)
         {

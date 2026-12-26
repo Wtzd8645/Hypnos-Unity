@@ -9,10 +9,10 @@ namespace Blanketmen.Hypnos.Network
     {
         public event ClientStreamReceiver Received;
 
-        internal override int ReceiveCapacity => Options.StreamBufferSize;
+        internal override int ReceiveCapacity => Config.StreamBufferSize;
 
-        public TcpStreamClient(TcpOptions options = null)
-            : base(options ?? new TcpOptions(), true) { }
+        public TcpStreamClient(TcpConfig config = null)
+            : base(config ?? new TcpConfig(), true) { }
 
         public SendResult Send(ReadOnlySpan<byte> bytes) => SendCore(default, bytes);
 

@@ -28,11 +28,11 @@ namespace Blanketmen.Hypnos.Tests.Network
         [TestCase(false)]
         public void AReceiveBudgetMustFitOneMaximumPayload(bool isIndividual)
         {
-            TcpOptions options = new TcpOptions { MaxFrameSize = 8 };
-            TcpLimits limits = isIndividual ? options.PerConnection : options;
+            TcpConfig config = new TcpConfig { MaxFrameSize = 8 };
+            TcpLimits limits = isIndividual ? config.PerConnection : config;
             limits.MaxPendingReceiveBytes = 7;
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new TcpMessageServer<TestMessage, byte>(new VariableFrameCodec(), new TestMessageCodec(), options));
+                new TcpMessageServer<TestMessage, byte>(new VariableFrameCodec(), new TestMessageCodec(), config));
         }
     }
 }

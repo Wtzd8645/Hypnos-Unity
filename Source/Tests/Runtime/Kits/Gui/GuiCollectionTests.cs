@@ -1,703 +1,522 @@
+using System;
 using System.Collections;
-using System.Collections.Generic;
 using Blanketmen.Hypnos.Gui;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace Blanketmen.Hypnos.Tests.Gui
 {
     [Category("Behavior")]
-    public sealed class GuiCollectionTests : OverlayFixture
+    public sealed class GuiCollectionTests : CollectionFixture
     {
-        private static readonly string[] PageChanges = { "command", "swipe", "swipeWithHeldDirection" };
-        private static readonly bool[] SubmitModes = { false, true };
-        private static readonly int[] Columns = { 1, 2 };
+        private static readonly float[] ReleaseOffsets = { 0, 2 };
 
-        private static readonly (bool isHorizontal, int from, GamepadButton input, int? to, string setup)[] CrossAxisCases =
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OnlyVisibleAndBufferedRecordsAreBoundRegardlessOfCount(bool isGrid)
         {
-            (false, 2, GamepadButton.DpadRight, 3, "scroll"),
-            (false, 3, GamepadButton.DpadLeft, 2, "wheel"),
-            (true, 2, GamepadButton.DpadDown, 3, "dialog"),
-            (true, 3, GamepadButton.DpadUp, 2, "scroll"),
-            (false, 2, GamepadButton.DpadLeft, 2, "scroll"),
-            (true, 2, GamepadButton.DpadUp, 2, "scroll"),
-            (false, 3, GamepadButton.DpadRight, 3, "scroll"),
-            (true, 3, GamepadButton.DpadDown, 3, "scroll"),
-            (false, 60, GamepadButton.DpadRight, 60, "scroll"),
-            (true, 60, GamepadButton.DpadDown, 60, "visible"),
-            (false, 2, GamepadButton.DpadRight, 3, "outside"),
-            (false, 60, GamepadButton.DpadRight, null, "outside"),
-            (false, 3, GamepadButton.DpadRight, null, "outside"),
-            (true, 2, GamepadButton.DpadUp, null, "outside"),
-            (false, 2, GamepadButton.DpadLeft, 2, "offscreenButton"),
-            (true, 3, GamepadButton.DpadDown, 3, "clippedButton"),
-            (false, 2, GamepadButton.DpadRight, 2, "list"),
-            (true, 2, GamepadButton.DpadUp, 2, "list"),
-            (false, 3, GamepadButton.DpadRight, 4, "resize"),
-            (true, 2, GamepadButton.DpadDown, 2, "resize"),
-            (false, 2, GamepadButton.DpadRight, 2, "inside"),
-            (true, 2, GamepadButton.DpadDown, 2, "inside"),
-            (false, 2, GamepadButton.DpadRight, 2, "insideAway"),
-            (true, 2, GamepadButton.DpadDown, 2, "insideAway"),
-            (false, 2, GamepadButton.DpadDown, 2, "insideAway"),
-            (true, 2, GamepadButton.DpadRight, 2, "insideAway"),
-            (false, 2, GamepadButton.DpadDown, 4, "explicitExit"),
-            (true, 2, GamepadButton.DpadRight, 4, "explicitExit"),
-            (false, 0, GamepadButton.DpadDown, 1, "pairedList"),
-            (true, 0, GamepadButton.DpadRight, 1, "pairedList"),
-            (false, 2, GamepadButton.DpadDown, 3, "horizontalList"),
-            (false, 4, GamepadButton.DpadRight, 5, "noLinks"),
-            (true, 4, GamepadButton.DpadDown, 5, "noLinks"),
-            (false, 4, GamepadButton.DpadRight, 5, "verticalOnly"),
-            (true, 2, GamepadButton.DpadRight, 2, "sliderList"),
-            (false, 2, GamepadButton.DpadRight, 2, "sliderGrid"),
-            (false, 4, GamepadButton.DpadDown, 4, "gap"),
-            (false, 4, GamepadButton.DpadUp, 4, "gap"),
-            (false, 4, GamepadButton.DpadDown, null, "boundEnd"),
-            (false, 2, GamepadButton.South, 2, "scroll")
-        };
-
-        private static void CreateCollection(Component template, int columns)
-        {
-            RectTransform rect = Child<RectTransform>(template, columns == 1 ? "List_Menu" : "Grid_Menu");
-            rect.sizeDelta = new Vector2(160, 120);
-            rect.gameObject.AddComponent<RectMask2D>();
-            UiCollection view = columns == 1 ? rect.gameObject.AddComponent<UiList>() : rect.gameObject.AddComponent<UiGrid>();
-            if (view is UiGrid grid)
+            GuiCollection view = isGrid ? Collection<GuiGrid>(false, 2) : Collection<GuiList>();
+            int columns = isGrid ? 2 : 1;
+            int instances = 0;
+            foreach (int count in new[] { 100, 100000 })
             {
-                grid.CellSize = new Vector2(80, 40);
-                grid.ItemsPerLine = columns;
+                view.ResetCount(count);
+                Assert.IsTrue(view.IsAtStart);
+                Assert.AreEqual(0, view.AnchorIndex);
+                view.ScrollTo(40, GuiAlignment.Start, false).GetAwaiter().GetResult();
+                Assert.AreEqual(40, view.FirstVisible);
+                Assert.AreEqual(40 + 5 * columns - 1, view.LastVisible);
+                for (int i = view.FirstVisible; i <= view.LastVisible; ++i)
+                {
+                    Assert.IsTrue(Items[i].gameObject.activeInHierarchy);
+                    Assert.AreEqual((i - 40) / columns * 40, Start(i), .01);
+                }
+
+                Assert.AreEqual(7 * columns, Items.Count);
+                if (instances != 0)
+                {
+                    Assert.AreEqual(instances, view.transform.childCount);
+                }
+                instances = view.transform.childCount;
+                Assert.AreEqual(Items.Count, instances);
             }
-            view.ItemTemplate = (RectTransform)Button(rect, "Item_Template").transform;
-            view.ItemTemplate.sizeDelta = new Vector2(80, 40);
-            view.ItemTemplate.gameObject.SetActive(false);
-        }
-
-        private static IEnumerator ClickBackground(Mouse mouse) => ClickAt(mouse, new Vector2(20, 20));
-
-        private static IEnumerator SwipeToLastPage(Mouse mouse, UiPagedScrollView pages)
-        {
-            for (int index = 1; index <= 2; ++index)
-            {
-                Vector2 center = new Vector2(Screen.width, Screen.height) * .5f;
-                MouseState start = new MouseState { position = center + Vector2.right * 75 };
-                MouseState end = new MouseState { position = center - Vector2.right * 75 };
-                InputSystem.QueueStateEvent(mouse, start.WithButton(MouseButton.Left));
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, end.WithButton(MouseButton.Left));
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, end.WithButton(MouseButton.Left, false));
-                yield return null;
-                Assert.AreEqual(index, pages.CurrentIndex);
-                yield return Until(() => pages.CurrentPage.anchoredPosition == Vector2.zero);
-            }
-        }
-
-        private readonly Dictionary<int, Button> items = new();
-        private Gamepad pad;
-        private ScreenMenu screen;
-        private Button behind;
-
-        private UiCollection OpenCollection(int columns = 1)
-        {
-            pad = AddDevice<Gamepad>();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
-            template.InitialSelection = Button(template, "Button_Menu", Vector2.down * 71);
-            Button(Prefab<HudMeter>("meter"), "Button_Hud", Vector2.down * 68);
-            Button(Prefab<DialogConfirm>("confirm"));
-            CreateCollection(template, columns);
-            StartGui();
-            behind = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 0)).GetComponentInChildren<Button>();
-            screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            return Populate(screen);
-        }
-
-        private UiCollection Populate(Component owner)
-        {
-            items.Clear();
-            UiCollection view = owner.GetComponentInChildren<UiCollection>();
-            view.Binding += (index, item) => items.Add(index, item.GetComponent<Button>());
-            view.Unbinding += (index, item) => items.Remove(index);
-            view.ResetCount(10);
-            Events.SetSelectedGameObject(items[0].gameObject);
-            return view;
+            view.ResetCount(0);
+            Assert.IsEmpty(Items);
+            Assert.AreEqual(-1, view.AnchorIndex);
+            Assert.AreEqual(-1, view.LastVisible);
+            Assert.IsTrue(view.IsAtStart && view.IsAtEnd);
         }
 
         [UnityTest]
-        public IEnumerator ScreenNavigationVisitsEveryItemAndReturnsPastCompetingButtons([ValueSource(nameof(Columns))] int columns)
+        public IEnumerator ReleasingAfterHoldingStillDoesNotFlingTheList([ValueSource(nameof(ReleaseOffsets))] float sideways)
         {
-            UiCollection view = OpenCollection(columns);
-            yield return null;
-            Assert.IsTrue(behind.isActiveAndEnabled);
-            Assert.IsTrue(screen.InitialSelection.isActiveAndEnabled);
-            Assert.AreSame(screen, Gui.FocusedInterface);
-            // Traverse alternate rows in opposite directions, then reverse the same route.
-            int[] route = columns == 1
-                ? new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }
-                : new[] { 0, 1, 3, 2, 4, 5, 7, 6, 8, 9 };
-            int previous = route[0];
-            int last = route.Length - 1;
-            for (int step = 1; step <= 2 * last; ++step)
+            GuiList list = Collection<GuiList>();
+            list.ResetCount(500);
+            yield return BeginDrag(Vector2.up * 55);
+            Assert.AreEqual(1, list.AnchorIndex);
+            float start = Start(1);
+            float releaseAt = Time.unscaledTime + .15f;
+            yield return Until(() =>
             {
-                int expected = route[step <= last ? step : 2 * last - step];
-                GamepadButton direction = previous / columns == expected / columns
-                    ? (expected > previous ? GamepadButton.DpadRight : GamepadButton.DpadLeft)
-                    : (expected > previous ? GamepadButton.DpadDown : GamepadButton.DpadUp);
-                yield return Press(pad, direction);
-                previous = expected;
-                Assert.AreSame(items[expected].gameObject, Events.currentSelectedGameObject);
-                Assert.That(expected, Is.InRange(view.FirstVisible, view.LastVisible));
+                Assert.AreEqual(1, list.AnchorIndex);
+                Assert.AreEqual(start, Start(1), .01);
+                return Time.unscaledTime >= releaseAt;
+            });
+            yield return Point(new Vector2(sideways, 55));
+            yield return null;
+            Assert.AreEqual(1, list.AnchorIndex);
+            Assert.AreEqual(start, Start(1), .01);
+        }
+
+        [UnityTest]
+        public IEnumerator DefaultWheelNotchMovesAboutOneHundredReferencePixels()
+        {
+            GuiList list = Collection<GuiList>();
+            list.ResetCount(1000);
+            yield return Point(Vector2.zero);
+            const float Notch = 1;
+            yield return Point(Vector2.zero, false, -Notch);
+            float distance = list.AnchorIndex * 40 - Start(list.AnchorIndex);
+            TestContext.WriteLine($"Wheel notch {Notch} moved {distance} reference pixels.");
+            Assert.AreEqual(100, distance, 1);
+        }
+
+        [UnityTest]
+        public IEnumerator BindingSeesAwakeContentAndUnbindingPrecedesItsDestruction()
+        {
+            GuiList list = Collection<GuiList>();
+            Child<RectTransform>(list.ItemTemplate, "Label_Name");
+            list.ItemTemplate.gameObject.AddComponent<ItemLifetime>();
+            int bound = 0;
+            int released = 0;
+            list.Binding += (index, item) =>
+            {
+                Assert.IsTrue(item.GetComponent<ItemLifetime>().Content != null);
+                ++bound;
+            };
+            list.Unbinding += (index, item) =>
+            {
+                Assert.IsTrue(item != null && item.GetComponent<ItemLifetime>().Content != null);
+                ++released;
+            };
+            list.ResetCount(40);
+            list.ScrollTo(15, GuiAlignment.Start, false).Forget();
+            int active = Items.Count;
+            Assert.Greater(active, 0);
+            Assert.AreEqual(bound - active, released);
+            Object.Destroy(list.gameObject);
+            yield return null;
+            Assert.AreEqual(bound, released);
+        }
+
+        [Test]
+        public void ReassigningActiveItemsDoesNotToggleTheirComponents()
+        {
+            GuiList list = Collection<GuiList>();
+            Child<RectTransform>(list.ItemTemplate, "Label_Name");
+            list.ItemTemplate.gameObject.AddComponent<ItemLifetime>();
+            list.ResetCount(60);
+            list.ScrollTo(30, GuiAlignment.Start, false).Forget();
+            list.ScrollTo(15, GuiAlignment.Start, false).Forget();
+            foreach (RectTransform item in Items.Values)
+            {
+                Assert.AreEqual(1, item.GetComponent<ItemLifetime>().Enables);
             }
         }
 
-        private UiCollection OpenCrossAxisView(bool isHorizontal, GamepadButton input, string setup)
+        [UnityTest]
+        public IEnumerator ListAndGridKeepOnlyThePeakSetAndReuseInactiveRowsAcrossFrames()
         {
-            Config.ScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            bool isList = setup == "list" || setup == "pairedList" || setup == "horizontalList" || setup == "sliderList";
-            UiCollection view = OpenCollection(isList ? 1 : 2);
-            if (setup == "pairedList")
+            foreach (int columns in new[] { 1, 3 })
             {
-                view.Binding += (_, item) =>
+                GuiCollection view = columns == 1 ? Collection<GuiList>() : Collection<GuiGrid>(false, columns);
+                ((RectTransform)view.transform).sizeDelta = new Vector2(200, 155);
+                view.ResetCount(100);
+                view.ScrollTo(30, GuiAlignment.Center, false).Forget();
+                RectTransform[] peak = new RectTransform[7 * columns];
+                Assert.AreEqual(peak.Length, Items.Count);
+                Items.Values.CopyTo(peak, 0);
+                foreach (int count in new[] { 100, 100000 })
                 {
-                    if (item.childCount != 0)
+                    view.ResetCount(count);
+                    view.ScrollTo(30, GuiAlignment.Start, false).Forget();
+                    yield return null;
+                    Assert.AreEqual(6 * columns, Items.Count);
+                    Assert.AreEqual(peak.Length, view.transform.childCount);
+                    foreach (RectTransform item in peak)
                     {
-                        return;
+                        Assert.IsTrue(item != null);
+                        Assert.AreEqual(Items.ContainsValue(item), item.gameObject.activeSelf);
                     }
-                    Button first = item.GetComponent<Button>();
-                    Button second = Button(item, "Button_Second", (isHorizontal ? Vector2.down : Vector2.right) * 40);
-                    ((RectTransform)second.transform).sizeDelta = Vector2.one * 20;
-                    first.navigation = isHorizontal
-                        ? new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = second }
-                        : new Navigation { mode = Navigation.Mode.Explicit, selectOnRight = second };
-                    second.navigation = isHorizontal
-                        ? new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = first }
-                        : new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = first };
-                };
+                    view.ScrollTo(30 + columns, GuiAlignment.Center, false).Forget();
+                    yield return null;
+                    CollectionAssert.AreEquivalent(peak, Items.Values);
+                }
+                Object.Destroy(view.gameObject);
+                yield return null;
             }
-            else if (setup == "horizontalList" || setup == "verticalOnly" || setup == "noLinks")
-            {
-                Navigation.Mode mode = setup == "horizontalList" ? Navigation.Mode.Horizontal :
-                    setup == "verticalOnly" ? Navigation.Mode.Vertical : Navigation.Mode.Explicit;
-                view.Binding += (_, item) => item.GetComponent<Button>().navigation = new Navigation { mode = mode };
-            }
-            RectTransform viewport = (RectTransform)view.transform;
-            view.IsHorizontal = isHorizontal;
+        }
+
+        [UnityTest]
+        public IEnumerator DisablePreservesPositionAndDestroyReleasesAllBindings()
+        {
+            GuiList list = Collection<GuiList>();
+            list.ResetCount(50);
+            list.ScrollTo(20, GuiAlignment.Start, false).Forget();
+            list.gameObject.SetActive(false);
+            yield return null;
+            list.gameObject.SetActive(true);
+            Assert.AreEqual(50, list.Count);
+            Assert.AreEqual(20, list.AnchorIndex);
+            Assert.AreEqual(0, Start(20), .01);
+            Object.Destroy(list.gameObject);
+            yield return null;
+            Assert.IsEmpty(Items);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LayoutAfterBindingDeterminesLengthAndLaterResizingPreservesAnchor(bool isHorizontal)
+        {
+            GuiList list = Collection<GuiList>(isHorizontal);
+            list.EstimatedLength = 500;
+            LayoutElement element = list.ItemTemplate.gameObject.AddComponent<LayoutElement>();
+            ContentSizeFitter fitter = element.gameObject.AddComponent<ContentSizeFitter>();
             if (isHorizontal)
             {
-                viewport.sizeDelta = new Vector2(120, 160);
+                fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             }
-            if (view is UiList && isHorizontal)
+            else
             {
-                view.Binding += (_, item) => item.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 40);
+                fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             }
-            if (view is UiGrid grid)
+            float extra = 0;
+            list.Binding += (index, item) =>
             {
-                grid.CellSize = isHorizontal ? new Vector2(40, 80) : new Vector2(80, 40);
-                grid.ItemsPerLine = setup == "resize" ? 0 : 2;
-            }
-            Button outside = (Button)screen.InitialSelection;
-            outside.interactable = setup == "outside" || setup == "explicitExit" ||
-                setup == "offscreenButton" || setup == "clippedButton";
-            Vector2 across = isHorizontal ? Vector2.down : Vector2.right;
-            int sign = input == GamepadButton.DpadUp || input == GamepadButton.DpadLeft ? -1 : 1;
-            if (setup == "clippedButton")
+                LayoutElement size = item.GetComponent<LayoutElement>();
+                size.preferredWidth = size.preferredHeight = 8 + index % 3 + extra;
+            };
+            list.ResetCount(1000);
+            list.ScrollTo(300, GuiAlignment.Start, false).Forget();
+            Assert.AreEqual(300, list.FirstVisible);
+            float position = 0;
+            for (int i = 300; position < 200; ++i)
             {
-                RectMask2D mask = Child<RectMask2D>(screen, "Mask_Outside");
-                outside.transform.SetParent(mask.transform, false);
+                Assert.AreEqual(position, Start(i, isHorizontal), .01);
+                position += 8 + i % 3;
             }
-            ((RectTransform)outside.transform).anchoredPosition = across * sign * (setup == "offscreenButton" ? Screen.width : 140);
-            view.ResetCount(61);
-            return view;
-        }
-
-        private void PrepareGap(UiCollection view, int from, bool isForward, bool isAtEnd)
-        {
-            if (isAtEnd)
-            {
-                view.Remove(8, view.Count - 8);
-            }
-            if (!isForward)
-            {
-                view.ScrollTo(from, UiAlignment.Start, false).Forget();
-            }
-            int unavailable = from + (isForward ? 2 : -2);
-            items[unavailable].interactable = items[unavailable + 1].interactable = false;
-            screen.InitialSelection.interactable = true;
-            ((RectTransform)screen.InitialSelection.transform).anchoredPosition =
-                (isForward ? Vector2.down : Vector2.up) * 140;
+            extra = 60;
+            list.Refresh(299, 1);
+            Assert.AreEqual(0, Start(300, isHorizontal), .01);
         }
 
         [UnityTest]
-        public IEnumerator CrossAxisNavigationFollowsTheSelectedRecordInItsCurrentLine(
-            [ValueSource(nameof(CrossAxisCases))] (bool isHorizontal, int from, GamepadButton input, int? to, string setup) scenario)
+        public IEnumerator AutomaticLinesReflowAroundSameRecordInBothDirections()
         {
-            (bool isHorizontal, int from, GamepadButton input, int? to, string setup) = scenario;
-            Mouse mouse = AddDevice<Mouse>();
-            UiCollection view = OpenCrossAxisView(isHorizontal, input, setup);
-            if (from == 60)
+            foreach (bool isHorizontal in new[] { false, true })
             {
-                view.ScrollTo(from, UiAlignment.End, false).Forget();
-            }
-            Button source = items[from];
-            Selectable inner = null;
-            bool hasGap = setup == "gap" || setup == "boundEnd";
-            if (hasGap)
-            {
-                PrepareGap(view, from, input == GamepadButton.DpadDown, setup == "boundEnd");
-            }
-            else if (setup == "sliderList" || setup == "sliderGrid")
-            {
-                inner = Child<Slider>(source, "Slider_Value");
-                ((RectTransform)inner.transform).sizeDelta = new Vector2(36, 24);
-                view.Refresh(from, 1);
-            }
-            else if (setup == "inside" || setup == "insideAway")
-            {
-                Vector2 direction = input == GamepadButton.DpadRight ? Vector2.right : Vector2.down;
-                bool isAlongScrollAxis = isHorizontal == (input == GamepadButton.DpadRight);
-                Vector2 offset = direction * (isAlongScrollAxis ? 10 : 18);
-                source.navigation = new Navigation { mode = Navigation.Mode.None };
-                inner = Button(source, "Button_Inner", offset);
-                source = Button(source, "Button_First", -offset);
-                ((RectTransform)inner.transform).sizeDelta = ((RectTransform)source.transform).sizeDelta =
-                    Vector2.one * (isAlongScrollAxis ? 12 : 20);
-                view.Refresh(from, 1);
-            }
-            else if (setup == "explicitExit")
-            {
-                source.navigation = new Navigation
-                {
-                    mode = Navigation.Mode.Explicit,
-                    selectOnDown = screen.InitialSelection,
-                    selectOnRight = screen.InitialSelection
-                };
-            }
-            int clicks = 0;
-            source.onClick.AddListener(() => ++clicks);
-            GameObject selected = inner is Slider ? inner.gameObject : source.gameObject;
-            Events.SetSelectedGameObject(selected);
-            yield return null;
-
-            bool shouldScrollAway = !hasGap && setup != "visible" && setup != "inside" && setup != "pairedList";
-            if (setup == "wheel")
-            {
-                MouseState wheel = new MouseState
-                {
-                    position = new Vector2(Screen.width, Screen.height) * .5f,
-                    scroll = Vector2.down * 720
-                };
-                InputSystem.QueueStateEvent(mouse, wheel);
+                GuiGrid grid = Collection<GuiGrid>(isHorizontal, 0);
+                grid.ResetCount(500);
+                grid.ScrollTo(50, GuiAlignment.Start, false).Forget();
+                Assert.AreEqual(50, grid.AnchorIndex);
+                Assert.AreEqual(74, grid.LastVisible);
+                grid.Insert(0, 1);
+                Assert.AreEqual(0, Start(51, isHorizontal), .01);
+                grid.Remove(0, 1);
+                Assert.AreEqual(0, Start(49, isHorizontal), .01);
+                grid.ScrollTo(50, GuiAlignment.Start, false).Forget();
+                RectTransform rect = (RectTransform)grid.transform;
+                rect.sizeDelta = isHorizontal ? new Vector2(200, 120) : new Vector2(120, 200);
+                yield return Until(() => grid.FirstVisible == 48);
+                Assert.AreEqual(62, grid.LastVisible);
+                Assert.AreEqual(0, Start(50, isHorizontal), .01);
+                Assert.AreEqual(new Vector2(40, 40), Items[50].rect.size);
+                Object.Destroy(grid.gameObject);
                 yield return null;
             }
-            else if (shouldScrollAway)
-            {
-                DialogConfirm dialog = setup == "dialog" ? Success(Gui.OpenDialogAsync<DialogConfirm, bool>(screen)) : null;
-                view.ScrollTo(from == 60 ? 0 : 50, UiAlignment.Start, false).Forget();
-                if (dialog != null)
-                {
-                    UniTask close = dialog.CloseAsync();
-                    yield return Until(() => close.Status.IsCompleted());
-                }
-                if (setup == "resize")
-                {
-                    ((RectTransform)view.transform).sizeDelta += isHorizontal ? Vector2.up * 80 : Vector2.right * 80;
-                }
-            }
-            yield return null;
-            Assert.AreSame(selected, Events.currentSelectedGameObject);
-            if (setup == "gap")
-            {
-                Assert.IsFalse(items.ContainsKey(input == GamepadButton.DpadDown ? 8 : 1));
-            }
-            if (shouldScrollAway)
-            {
-                Assert.That(from, Is.Not.InRange(view.FirstVisible, view.LastVisible));
-            }
+        }
 
-            if (setup == "pairedList")
-            {
-                for (int index = to.Value; index < view.Count; ++index)
-                {
-                    yield return Press(pad, input);
-                    Assert.That(index, Is.InRange(view.FirstVisible, view.LastVisible));
-                    Assert.IsTrue(Events.currentSelectedGameObject.transform.IsChildOf(items[index].transform),
-                        $"Expected a control in record {index}.");
-                }
-                yield break;
-            }
+        [Test]
+        public void EditsPreserveRecordsAndReplaceRemovedAnchorWithinBounds()
+        {
+            GuiList list = Collection<GuiList>();
+            list.ResetCount(60);
+            list.ScrollTo(20, GuiAlignment.Start, false).Forget();
+            EditAroundAnchor(list);
+            list.Remove(20, 3);
+            Assert.AreEqual(0, Start(20), .01);
+            list.ScrollTo(56, GuiAlignment.Start, false).Forget();
+            Assert.IsTrue(list.IsAtEnd);
+            list.Remove(55, 2);
+            Assert.AreEqual(50, list.AnchorIndex);
+            Assert.AreEqual(160, Start(54), .01);
+            list.Remove(0, list.Count);
+            Assert.IsTrue(list.IsAtStart && list.IsAtEnd);
+        }
 
-            yield return Press(pad, input);
-            Assert.AreEqual(input == GamepadButton.South ? 1 : 0, clicks);
-            if (setup == "gap")
+        [Test]
+        public void RefreshAtTheEndKeepsTheAnchorWhenTheEstimateIsTooShort()
+        {
+            GuiList list = Collection<GuiList>();
+            list.EstimatedLength = 10;
+            list.ResetCount(100);
+            list.ScrollTo(99, GuiAlignment.End, false).Forget();
+            Assert.AreEqual(95, list.AnchorIndex);
+            list.Refresh(97, 2);
+            Assert.AreEqual(95, list.AnchorIndex);
+            Assert.AreEqual(0, Start(95), .01);
+            Assert.IsTrue(list.IsAtEnd);
+        }
+
+        [Test]
+        public void RemovingLastAnchorShowsPreviousRecordAtItsOffsetWhenItFits()
+        {
+            GuiList list = Collection<GuiList>();
+            list.Binding += (index, item) => item.sizeDelta = new Vector2(200, 300);
+            list.ResetCount(10);
+            list.ScrollTo(9, GuiAlignment.Start, false).Forget();
+            Assert.AreEqual(9, list.AnchorIndex);
+            list.Remove(9, 1);
+            Assert.AreEqual(8, list.AnchorIndex);
+            Assert.AreEqual(0, Start(8), .01);
+        }
+
+        [Test]
+        public void InsertionFromStartHandlerRunsAfterNotificationAndCanReachStartAgain()
+        {
+            GuiList list = Collection<GuiList>();
+            int calls = 0;
+            bool isLoading = false;
+            list.StartReached += () =>
             {
-                // Without sufficient buffer the next control need not be reachable yet.
-                Assert.IsTrue(Events.currentSelectedGameObject.transform.IsChildOf(view.transform));
-                yield break;
-            }
-            if (to == null)
+                Assert.IsFalse(isLoading);
+                if (++calls == 1)
+                {
+                    isLoading = true;
+                    list.Insert(0, 3);
+                    Assert.AreEqual(0, Start(0), .01);
+                    isLoading = false;
+                }
+            };
+            list.ResetCount(40);
+            Assert.AreEqual(0, Start(3), .01);
+            list.ScrollTo(0, GuiAlignment.Start, false).Forget();
+            Assert.AreEqual(2, calls);
+        }
+
+        private void EditAroundAnchor(GuiCollection view)
+        {
+            int anchor = view.AnchorIndex;
+            float position = Start(anchor);
+            foreach (int index in new[] { 0, anchor + 1, view.Count - 1 })
             {
-                Assert.AreSame(screen.InitialSelection.gameObject, Events.currentSelectedGameObject);
-                yield break;
+                view.Insert(index, 2);
+                Assert.AreEqual(position, Start(index <= anchor ? anchor + 2 : anchor), .01);
+                view.Remove(index, 2);
+                Assert.AreEqual(position, Start(anchor), .01);
+                view.Refresh(index, 1);
+                Assert.AreEqual(position, Start(anchor), .01);
             }
-            int expected = to.Value;
-            if (input != GamepadButton.South)
-            {
-                Assert.That(expected, Is.InRange(view.FirstVisible, view.LastVisible));
-            }
-            Assert.AreSame(inner != null ? inner.gameObject : items[expected].gameObject, Events.currentSelectedGameObject);
         }
 
         [UnityTest]
-        public IEnumerator HeldMovePreservesExplicitTargetAndRuntimeTintAfterRestrictedInput()
+        public IEnumerator GridEditsDuringDragInertiaAndProgrammaticScrollPreserveTheScrollingAxis()
         {
-            OpenCollection();
-            Events.GetComponent<InputSystemUIInputModule>().moveRepeatDelay = 10;
-            yield return null;
-            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.DpadDown));
-            yield return null;
-            Button current = items[1];
-            Assert.AreSame(current.gameObject, Events.currentSelectedGameObject);
-            Navigation links = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = behind };
-            current.navigation = links;
-            ColorBlock colors = current.colors;
-            colors.fadeDuration = 0;
-            current.colors = colors;
-            current.targetGraphic.canvasRenderer.SetColor(Color.magenta);
-            yield return null;
-            Assert.AreSame(current.gameObject, Events.currentSelectedGameObject);
-            InputSystem.QueueStateEvent(pad, new GamepadState());
-            yield return null;
-            Assert.AreSame(behind, current.navigation.selectOnDown);
-            Assert.AreEqual(links, current.navigation);
-            Assert.AreEqual(Color.magenta, current.targetGraphic.canvasRenderer.GetColor());
+            GuiGrid grid = Collection<GuiGrid>(false, 2);
+            yield return CheckMovingEdits(grid);
         }
 
         [UnityTest]
-        public IEnumerator ClosingDialogKeepsTheLastRowShownByItsHandler()
+        public IEnumerator EditsDuringDragInertiaAndAnimationPreserveOffsetAndMotion()
         {
-            Mouse mouse = AddDevice<Mouse>();
-            UiCollection view = OpenCollection();
-            Button row = items[1];
-            DialogConfirm dialog = null;
-            row.onClick.AddListener(() => dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(screen)));
-            yield return Click(mouse);
-            Assert.AreSame(dialog, Gui.FocusedInterface);
-            dialog.GetComponentInChildren<Button>().onClick.AddListener(() =>
+            yield return CheckMovingEdits(Collection<GuiList>());
+        }
+
+        private IEnumerator CheckMovingEdits(GuiCollection list)
+        {
+            list.ResetCount(5000);
+            list.ScrollTo(100, GuiAlignment.Start, false).Forget();
+            yield return BeginDrag(Vector2.up * 20);
+            EditAroundAnchor(list);
+            float position = Start(100);
+            PointNow(Vector2.up * 35, true);
+            Assert.AreEqual(position - 15, Start(100), .1);
+            PointNow(Vector2.up * 35);
+            EditAroundAnchor(list);
+            int anchor = list.AnchorIndex;
+            float start = Start(anchor);
+            yield return null;
+            Assert.IsTrue(list.AnchorIndex > anchor || Start(anchor) < start);
+            UniTask<GuiStatus> task = list.ScrollTo(2000, GuiAlignment.Center, true);
+            Assert.IsFalse(task.Status.IsCompleted());
+            EditAroundAnchor(list);
+            list.Insert(1, 3);
+            Assert.IsFalse(task.Status.IsCompleted());
+            yield return null;
+            yield return Until(() =>
             {
-                view.Insert(view.Count, 1);
-                view.ScrollTo(view.Count - 1, UiAlignment.End, false).Forget();
-                dialog.Confirm();
+                if (task.Status.IsCompleted())
+                {
+                    return true;
+                }
+                EditAroundAnchor(list);
+                return false;
             });
-            yield return Click(mouse);
-            yield return Until(() => Gui.FocusedInterface == screen);
-            yield return null;
-            Assert.AreSame(row.gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(11, view.Count);
-            Assert.IsTrue(view.IsAtEnd);
-            Assert.AreEqual(10, view.LastVisible);
+            Assert.AreEqual(GuiStatus.Succeeded, task.GetAwaiter().GetResult());
+            Assert.AreEqual(80, Start(2003), .01);
         }
 
         [UnityTest]
-        public IEnumerator NavigationAfterDialogContinuesFromTheOffscreenRecordUnlessRemoved()
+        public IEnumerator AllAlignmentsUseMeasuredTargetsWithoutBlankFrames()
         {
-            UiCollection view = OpenCollection();
-            yield return null;
-            yield return Press(pad, GamepadButton.DpadDown);
-            Button remembered = items[1];
-            Assert.AreSame(remembered.gameObject, Events.currentSelectedGameObject);
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(screen));
-            view.Insert(0, 2);
-            view.ScrollTo(9, UiAlignment.Start, false).Forget();
-            Events.GetComponent<InputSystemUIInputModule>().moveRepeatDelay = 10;
-            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.DpadDown));
-            yield return null;
-            UniTask close = dialog.CloseAsync();
-            yield return Until(() => close.Status.IsCompleted());
-            Assert.IsTrue(items.ContainsKey(3), "The selected record was recycled while covered.");
-            Assert.AreSame(remembered, items[3]);
-            Assert.AreSame(remembered.gameObject, Events.currentSelectedGameObject);
-            yield return null;
-            Assert.AreEqual(9, view.FirstVisible);
-            Assert.IsFalse(items.ContainsKey(4));
-            InputSystem.QueueStateEvent(pad, new GamepadState());
-            yield return null;
-            yield return Press(pad, GamepadButton.DpadDown);
-            Assert.AreSame(items[4].gameObject, Events.currentSelectedGameObject);
-            Assert.That(4, Is.InRange(view.FirstVisible, view.LastVisible));
-
-            dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(screen));
-            view.Remove(4, 1);
-            view.ScrollTo(9, UiAlignment.End, false).Forget();
-            close = dialog.CloseAsync();
-            yield return Until(() => close.Status.IsCompleted());
-            Assert.AreSame(screen.InitialSelection.gameObject, Events.currentSelectedGameObject);
-            Assert.IsFalse(items.ContainsKey(4));
-            yield return Press(pad, GamepadButton.DpadUp);
-            Assert.IsTrue(Events.currentSelectedGameObject.transform.IsChildOf(view.transform));
-        }
-
-        [UnityTest]
-        public IEnumerator NavigationAfterHudClickRevealsTheRememberedWindowRow()
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            pad = AddDevice<Gamepad>();
-            Config.ScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            Button(Prefab<HudMeter>("meter"));
-            WindowPanel template = Prefab<WindowPanel>("panel");
-            ((RectTransform)template.transform).anchoredPosition = Vector2.right * 160;
-            CreateCollection(template, 1);
-            StartGui();
-            Button hud = Success(Gui.OpenHudAsync<HudMeter, int>(Gui, 0)).GetComponentInChildren<Button>();
-            hud.navigation = new Navigation { mode = Navigation.Mode.None };
-            bool wasClicked = false;
-            hud.onClick.AddListener(() => wasClicked = true);
-            WindowPanel window = Success(Gui.OpenWindowAsync<WindowPanel>(Gui));
-            UiCollection list = Populate(window);
-            yield return null;
-            yield return Click(mouse);
-            Assert.IsTrue(wasClicked);
-            Assert.IsNull(Events.currentSelectedGameObject);
-            list.ScrollTo(6, UiAlignment.Start, false).Forget();
-            yield return Press(pad, GamepadButton.DpadDown);
-            Assert.AreSame(items[0].gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(0, list.FirstVisible);
-        }
-
-        [UnityTest]
-        public IEnumerator PointerSelectionOfAPartialRowDoesNotScrollWithADirectionHeld()
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            Config.ScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            UiCollection view = OpenCollection();
-            ((RectTransform)view.transform).sizeDelta = new Vector2(160, 100);
-            Events.GetComponent<InputSystemUIInputModule>().moveRepeatDelay = 10;
-            yield return null;
-            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.DpadDown));
-            yield return null;
-            Assert.AreSame(items[1].gameObject, Events.currentSelectedGameObject);
-            yield return ClickAt(mouse, new Vector2(Screen.width, Screen.height) * .5f + Vector2.down * 40);
-            Assert.AreSame(items[2].gameObject, Events.currentSelectedGameObject);
-            Assert.IsTrue(view.IsAtStart);
-        }
-
-        [UnityTest]
-        public IEnumerator FirstInputRevealsTheRememberedRecordWithoutMovingOrSubmitting(
-            [ValueSource(nameof(SubmitModes))] bool shouldSubmit)
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            UiCollection view = OpenCollection();
-            view.Insert(view.Count, 90);
-            yield return Click(mouse);
-            Button row = items[1];
-            Assert.AreSame(row.gameObject, Events.currentSelectedGameObject);
-            int clicks = 0;
-            row.onClick.AddListener(() => ++clicks);
-            yield return ClickBackground(mouse);
-            Assert.IsNull(Events.currentSelectedGameObject);
-            view.ScrollTo(60, UiAlignment.Start, false).Forget();
-            Assert.AreEqual(60, view.FirstVisible);
-            Assert.IsFalse(items.ContainsKey(2));
-
-            yield return Press(pad, shouldSubmit ? GamepadButton.South : GamepadButton.DpadDown);
-            Assert.AreSame(row.gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(0, clicks);
-            Assert.That(1, Is.InRange(view.FirstVisible, view.LastVisible));
-            yield return Press(pad, GamepadButton.DpadDown);
-            Assert.AreSame(items[2].gameObject, Events.currentSelectedGameObject);
-        }
-
-        [UnityTest]
-        public IEnumerator RestoringTheNestedRowRevealsItsListAndPageOnly()
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            UiCollection list = OpenCollection();
-            UiPagedScrollView pages = Child<UiPagedScrollView>(screen, "ScrollView_Menu");
-            ((RectTransform)pages.transform).sizeDelta = new Vector2(360, 160);
-            pages.gameObject.AddComponent<RectMask2D>();
-            RectTransform first = Child<RectTransform>(pages, "Page_First");
-            list.transform.SetParent(first, false);
-            ((RectTransform)list.transform).anchoredPosition = Vector2.left * 90;
-            UiList other = Child<UiList>(first, "List_Other");
-            ((RectTransform)other.transform).sizeDelta = new Vector2(160, 120);
-            ((RectTransform)other.transform).anchoredPosition = Vector2.right * 90;
-            other.ItemTemplate = list.ItemTemplate;
-            other.ResetCount(100);
-            Child<RectTransform>(pages, "Page_Second");
-            yield return null;
-            yield return ClickBackground(mouse);
-            Assert.IsNull(Events.currentSelectedGameObject);
-            list.ScrollTo(6, UiAlignment.Start, false).Forget();
-            other.ScrollTo(40, UiAlignment.Start, false).Forget();
-            pages.ShowPage(1, false);
-
-            yield return Press(pad, GamepadButton.South);
-            Assert.AreSame(items[0].gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(0, list.FirstVisible);
-            Assert.AreEqual(0, pages.CurrentIndex);
-            yield return Until(() => pages.CurrentPage.anchoredPosition == Vector2.zero);
-            Assert.AreEqual(40, other.FirstVisible);
-        }
-
-        [UnityTest]
-        public IEnumerator InputAfterRemovalRestoresTheFallbackWithoutFollowingTheReusedRow()
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            UiCollection list = OpenCollection();
-            yield return Click(mouse);
-            yield return ClickBackground(mouse);
-            list.Remove(1, 1);
-            list.ScrollTo(6, UiAlignment.Start, false).Forget();
-            Assert.IsFalse(items.ContainsKey(1));
-            yield return Press(pad, GamepadButton.DpadDown);
-            Assert.AreSame(screen.InitialSelection.gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(6, list.FirstVisible);
-        }
-
-        [UnityTest]
-        public IEnumerator ReenablingNavigationAndShowingTheScreenKeepTheScrollPositionWithAHeldDirection()
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            Button(Prefab<ScreenPage>("page"));
-            UiCollection list = OpenCollection();
-            Events.GetComponent<InputSystemUIInputModule>().moveRepeatDelay = 10;
-            yield return null;
-            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.DpadDown));
-            yield return null;
-            Assert.AreSame(items[1].gameObject, Events.currentSelectedGameObject);
-            Gui.IsNavigationEnabled = false;
-            yield return ClickBackground(mouse);
-            Assert.IsNull(Events.currentSelectedGameObject);
-            list.ScrollTo(6, UiAlignment.Start, false).Forget();
-            Gui.IsNavigationEnabled = true;
-            yield return null;
-            yield return null;
-            Assert.AreSame(items[1].gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(6, list.FirstVisible);
-
-            ScreenPage top = Success(Gui.OpenScreenAsync<ScreenPage, int>(1));
-            yield return null;
-            UniTask close = top.CloseAsync();
-            yield return Until(() => close.Status.IsCompleted());
-            yield return null;
-            Assert.AreSame(items[1].gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(6, list.FirstVisible);
-        }
-
-        private UiPagedScrollView OpenPages()
-        {
-            pad = AddDevice<Gamepad>();
-            Config.ScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
-            UiPagedScrollView pages = Child<UiPagedScrollView>(template, "ScrollView_Menu");
-            ((RectTransform)pages.transform).sizeDelta = new Vector2(200, 160);
-            pages.gameObject.AddComponent<Image>();
-            pages.gameObject.AddComponent<RectMask2D>();
-            template.InitialSelection = Button(Child<RectTransform>(pages, "Page_1"));
-            Button(Child<RectTransform>(pages, "Page_2"));
-            Button(Child<RectTransform>(pages, "Page_3"));
-            Button(Prefab<DialogConfirm>("confirm"));
-            StartGui();
-            screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            return screen.GetComponentInChildren<UiPagedScrollView>();
-        }
-
-        [UnityTest]
-        public IEnumerator FirstInputAfterSwipeReturnsToTheRememberedPageWithoutMovingOrSubmitting(
-            [ValueSource(nameof(SubmitModes))] bool shouldSubmit)
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            UiPagedScrollView pages = OpenPages();
-            yield return Click(mouse);
-            int clicks = 0;
-            screen.InitialSelection.GetComponent<Button>().onClick.AddListener(() => ++clicks);
-            yield return SwipeToLastPage(mouse, pages);
-            Assert.IsNull(Events.currentSelectedGameObject);
-            Assert.AreEqual(2, pages.CurrentIndex);
-
-            yield return Press(pad, shouldSubmit ? GamepadButton.South : GamepadButton.DpadRight);
-            Assert.AreSame(screen.InitialSelection.gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(0, clicks);
-            Assert.AreEqual(0, pages.CurrentIndex);
-            yield return Until(() => pages.CurrentPage.anchoredPosition == Vector2.zero);
-        }
-
-        [UnityTest]
-        public IEnumerator DialogKeepsTheChosenPageUntilNavigationSelectsAnother([ValueSource(nameof(PageChanges))] string change)
-        {
-            Mouse mouse = AddDevice<Mouse>();
-            UiPagedScrollView pages = OpenPages();
-            yield return Click(mouse);
-            Assert.AreSame(screen.InitialSelection.gameObject, Events.currentSelectedGameObject);
-            if (change != "command")
+            GuiList list = Collection<GuiList>();
+            list.EstimatedLength = 180;
+            list.Binding += (i, item) => item.sizeDelta = new Vector2(200, i % 2 == 0 ? 12 : 32);
+            list.ResetCount(5000);
+            foreach (bool shouldAnimate in new[] { false, true })
             {
-                yield return SwipeToLastPage(mouse, pages);
+                foreach (GuiAlignment alignment in Enum.GetValues(typeof(GuiAlignment)))
+                {
+                    int index = (shouldAnimate ? 2200 : 1000) + 200 * (int)alignment;
+                    UniTask<GuiStatus> task = list.ScrollTo(index, alignment, shouldAnimate);
+                    float deadline = Time.realtimeSinceStartup + 4;
+                    while (!task.Status.IsCompleted())
+                    {
+                        Assert.Less(Time.realtimeSinceStartup, deadline);
+                        float edge = Start(list.FirstVisible);
+                        Assert.LessOrEqual(edge, .01f);
+                        for (int i = list.FirstVisible; i <= list.LastVisible; ++i)
+                        {
+                            Assert.AreEqual(edge, Start(i), .01);
+                            edge += Items[i].rect.height;
+                        }
+                        Assert.GreaterOrEqual(edge, 199.99f);
+                        yield return null;
+                    }
+                    Assert.AreEqual(GuiStatus.Succeeded, task.GetAwaiter().GetResult());
+                    Assert.AreEqual((int)alignment * 94, Start(index), .01);
+                }
             }
-
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(screen));
-            if (change == "command")
-            {
-                pages.ShowPage(2, false);
-            }
-            if (change == "swipeWithHeldDirection")
-            {
-                Events.GetComponent<InputSystemUIInputModule>().moveRepeatDelay = 10;
-                InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.DpadRight));
-            }
-            yield return null;
-            Assert.AreEqual(2, pages.CurrentIndex);
-            UniTask close = dialog.CloseAsync();
-            yield return Until(() => close.Status.IsCompleted());
-            yield return null;
-            Assert.AreSame(screen.InitialSelection.gameObject, Events.currentSelectedGameObject);
-            Assert.AreEqual(2, pages.CurrentIndex);
-            Assert.AreEqual(Vector2.zero, pages.CurrentPage.anchoredPosition);
-            InputSystem.QueueStateEvent(pad, new GamepadState());
-            yield return null;
-            yield return Press(pad, GamepadButton.DpadRight);
-            Assert.AreEqual(1, pages.CurrentIndex);
-            Assert.IsTrue(Events.currentSelectedGameObject.transform.IsChildOf(pages.CurrentPage));
-            yield return Until(() => pages.CurrentPage.anchoredPosition == Vector2.zero);
+            list.ScrollTo(0, GuiAlignment.End, false).Forget();
+            Assert.IsTrue(list.IsAtStart);
+            list.ScrollTo(4999, GuiAlignment.Start, false).Forget();
+            Assert.AreEqual(168, Start(4999), .01);
+            Assert.IsTrue(list.IsAtEnd);
         }
 
         [UnityTest]
-        public IEnumerator ScreenNavigationSwitchesPagesAndSubmitsTabs()
+        public IEnumerator EachInterruptionCancelsTheOutstandingScroll()
         {
-            pad = AddDevice<Gamepad>();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
-            UiPagedScrollView pages = Child<UiPagedScrollView>(template, "ScrollView_Menu");
-            pages.gameObject.AddComponent<RectMask2D>();
-            template.InitialSelection = Button(Child<RectTransform>(pages, "Page_1"));
-            Button(Child<RectTransform>(pages, "Page_2"));
-            UiTabBar bar = Child<UiTabBar>(template, "TabBar_Menu");
-            UiTabPage[] pairs = new UiTabPage[2];
-            for (int i = 0; i < pairs.Length; ++i)
+            GuiList list = Collection<GuiList>();
+            list.ResetCount(200);
+            UniTask<GuiStatus> first = list.ScrollTo(50, GuiAlignment.Start, true);
+            UniTask<GuiStatus> second = list.ScrollTo(80, GuiAlignment.Start, true);
+            Assert.AreEqual(GuiStatus.Canceled, first.GetAwaiter().GetResult());
+            list.Remove(79, 3);
+            Assert.AreEqual(GuiStatus.Canceled, second.GetAwaiter().GetResult());
+            UniTask<GuiStatus> third = list.ScrollTo(100, GuiAlignment.Start, true);
+            list.enabled = false;
+            Assert.AreEqual(GuiStatus.Canceled, third.GetAwaiter().GetResult());
+            list.enabled = true;
+            yield return Point(Vector2.zero);
+            yield return Point(Vector2.zero, true);
+            UniTask<GuiStatus> fourth = list.ScrollTo(100, GuiAlignment.Start, true);
+            PointNow(Vector2.up * 30, true);
+            Assert.AreEqual(GuiStatus.Canceled, fourth.GetAwaiter().GetResult());
+        }
+
+        [Test]
+        public void EdgeNotificationsCanLoadMoreWithoutRecursing()
+        {
+            GuiList list = Collection<GuiList>();
+            int starts = 0;
+            int ends = 0;
+            bool isNotifying = false;
+            list.StartReached += () =>
             {
-                UiTab tab = Child<UiTab>(bar, $"Tab_{i}");
-                ((RectTransform)tab.transform).anchoredPosition = new Vector2(i * 120, -180);
-                pairs[i] = new UiTabPage { tab = tab, page = Child<RectTransform>(bar, $"Page_{i}").gameObject };
+                Assert.IsFalse(isNotifying);
+                ++starts;
+            };
+            list.EndReached += () =>
+            {
+                Assert.IsFalse(isNotifying);
+                isNotifying = true;
+                ++ends;
+                if (list.Count < 6)
+                {
+                    list.Insert(list.Count, 2);
+                }
+                isNotifying = false;
+            };
+            list.ResetCount(0);
+            Assert.AreEqual(3, ends);
+            Assert.AreEqual(4, starts);
+            Assert.AreEqual(0, Start(0), .01);
+            list.ScrollTo(5, GuiAlignment.End, false).Forget();
+            list.Refresh(5, 1);
+            Assert.AreEqual(4, ends);
+            list.ScrollTo(0, GuiAlignment.Start, false).Forget();
+            Assert.AreEqual(5, starts);
+        }
+
+        [Test]
+        public void InvalidArgumentsAndReentrantEditsLeaveStateIntact()
+        {
+            GuiList list = Collection<GuiList>();
+            int calls = 0;
+            void OnItem(int index, RectTransform item)
+            {
+                ++calls;
+                Assert.Throws<InvalidOperationException>(() => list.ResetCount(0));
+                Assert.Throws<InvalidOperationException>(() => list.Insert(0, 1));
+                Assert.Throws<InvalidOperationException>(() => list.Remove(0, 1));
+                Assert.Throws<InvalidOperationException>(() => list.Refresh(0, 1));
             }
-            bar.Configure(pairs);
-            StartGui();
-            screen = Success(Gui.OpenScreenAsync<ScreenMenu>());
-            pages = screen.GetComponentInChildren<UiPagedScrollView>();
-            bar = screen.GetComponentInChildren<UiTabBar>();
-            yield return null;
-            yield return Press(pad, GamepadButton.DpadRight);
-            Assert.AreEqual(1, pages.CurrentIndex);
-            Assert.AreSame(pages.CurrentPage.GetComponentInChildren<Button>().gameObject, Events.currentSelectedGameObject);
-            yield return Until(() => pages.CurrentPage.anchoredPosition == Vector2.zero);
-            yield return Press(pad, GamepadButton.DpadDown);
-            yield return Press(pad, GamepadButton.DpadRight);
-            Assert.AreEqual(0, bar.CurrentIndex);
-            yield return Press(pad, GamepadButton.South);
-            Assert.AreEqual(1, bar.CurrentIndex);
-            Assert.AreSame(screen, Gui.FocusedInterface);
+            list.Binding += OnItem;
+            list.Unbinding += OnItem;
+            list.ResetCount(20);
+            list.ScrollTo(10, GuiAlignment.Start, false).Forget();
+            list.Binding -= OnItem;
+            list.Unbinding -= OnItem;
+            Assert.Greater(calls, Items.Count);
+            Assert.Throws<ArgumentOutOfRangeException>(() => list.ResetCount(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => list.Insert(21, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => list.Insert(0, int.MaxValue));
+            foreach (Action<int, int> edit in new Action<int, int>[] { list.Insert, list.Remove, list.Refresh })
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => edit(-1, 1));
+                Assert.Throws<ArgumentOutOfRangeException>(() => edit(0, -1));
+            }
+            Assert.Throws<ArgumentOutOfRangeException>(() => list.Remove(19, 2));
+            Assert.Throws<ArgumentOutOfRangeException>(() => list.Refresh(19, 2));
+            Assert.Throws<ArgumentOutOfRangeException>(() => list.ScrollTo(20, GuiAlignment.Start, false));
+            Assert.AreEqual(20, list.Count);
+            Assert.AreEqual(10, list.AnchorIndex);
+            Assert.AreEqual(0, Start(10), .01);
+        }
+
+        [Test]
+        public void CallbackFailuresAreReportedAfterAllRebindingsAndViewRemainsUsable()
+        {
+            GuiList list = Collection<GuiList>();
+            list.ResetCount(20);
+            InvalidOperationException error = new InvalidOperationException("Consumer failure");
+            void OnFailure(int index, RectTransform item) => throw error;
+            list.Binding += OnFailure;
+            Assert.AreSame(error, Assert.Throws<InvalidOperationException>(() => list.Refresh(0, 1)));
+            Assert.AreEqual(GuiStatus.Succeeded, list.ScrollTo(0, GuiAlignment.Start, false).GetAwaiter().GetResult());
+            list.Unbinding += OnFailure;
+            AggregateException errors = Assert.Throws<AggregateException>(() => list.Refresh(1, 3));
+            Assert.AreEqual(6, errors.InnerExceptions.Count);
+            list.Binding -= OnFailure;
+            list.Unbinding -= OnFailure;
+            Assert.AreEqual(6, Items.Count);
+            list.ScrollTo(15, GuiAlignment.Start, false).Forget();
+            Assert.AreEqual(15, list.AnchorIndex);
         }
     }
 }

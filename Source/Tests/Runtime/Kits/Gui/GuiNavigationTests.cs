@@ -22,14 +22,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator DialogContainsAutomaticAndExplicitMovesWithoutChangingBackgroundButtons()
         {
             Gamepad pad = AddDevice<Gamepad>();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             Button(template, "Button_Left", Vector2.left * 150);
             Button(template, "Button_Right", Vector2.right * 150);
             Button(template, "Button_Up", Vector2.up * 150);
             Button(template, "Button_Down", Vector2.down * 150);
-            Button(Prefab<DialogConfirm>("confirm"));
+            Button(Prefab<ConfirmDialog>("confirm"));
             StartGui();
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
             Button[] behind = menu.GetComponentsInChildren<Button>();
             foreach (Button button in behind)
             {
@@ -37,7 +37,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
                 tint.normalColor = Color.cyan;
                 button.colors = tint;
             }
-            DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(menu));
+            ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(menu));
             Button current = dialog.GetComponentInChildren<Button>();
             yield return Until(() => System.Array.TrueForAll(behind, b => b.targetGraphic.canvasRenderer.GetColor() == Color.cyan));
             Assert.AreSame(current.gameObject, Events.currentSelectedGameObject);
@@ -80,11 +80,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator RestrictingNavigationPreservesRuntimeSpriteOverrides()
         {
             Gamepad pad = AddDevice<Gamepad>();
-            Button(Prefab<ScreenMenu>("menu"));
-            Button(Prefab<DialogConfirm>("confirm"));
+            Button(Prefab<MenuScreen>("menu"));
+            Button(Prefab<ConfirmDialog>("confirm"));
             StartGui();
-            Button button = Success(Gui.OpenScreenAsync<ScreenMenu>()).GetComponentInChildren<Button>();
-            Success(Gui.OpenDialogAsync<DialogConfirm, bool>(Gui));
+            Button button = Success(Gui.OpenScreenAsync<MenuScreen>()).GetComponentInChildren<Button>();
+            Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(Gui));
             button.transition = Selectable.Transition.SpriteSwap;
             Sprite icon = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 1, 1), Vector2.zero);
             try
@@ -103,13 +103,13 @@ namespace Blanketmen.Hypnos.Tests.Gui
         public IEnumerator ReturningRestoresPreviousThenInitialThenFirstUsableControl()
         {
             Gamepad pad = AddDevice<Gamepad>();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             Button(template, "Button_First", Vector2.left * 160);
             template.InitialSelection = Button(template, "Button_Start");
             Button(template, "Button_Last", Vector2.right * 160);
-            Prefab<DialogConfirm>("confirm");
+            Prefab<ConfirmDialog>("confirm");
             StartGui();
-            ScreenMenu menu = Success(Gui.OpenScreenAsync<ScreenMenu>());
+            MenuScreen menu = Success(Gui.OpenScreenAsync<MenuScreen>());
             Button[] buttons = menu.GetComponentsInChildren<Button>();
             yield return null;
             Assert.AreSame(buttons[1].gameObject, Events.currentSelectedGameObject);
@@ -117,7 +117,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreSame(buttons[2].gameObject, Events.currentSelectedGameObject);
             for (int i = 2; i >= 0; --i)
             {
-                DialogConfirm dialog = Success(Gui.OpenDialogAsync<DialogConfirm, bool>(menu));
+                ConfirmDialog dialog = Success(Gui.OpenDialogAsync<ConfirmDialog, bool>(menu));
                 Assert.IsNull(Events.currentSelectedGameObject);
                 if (i == 1)
                 {
@@ -139,11 +139,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Gamepad pad = AddDevice<Gamepad>();
             Mouse mouse = AddDevice<Mouse>();
-            ScreenMenu template = Prefab<ScreenMenu>("menu");
+            MenuScreen template = Prefab<MenuScreen>("menu");
             Button(template, "Button_First", Vector2.left * 160);
             Button(template, "Button_Last", Vector2.right * 160);
             StartGui();
-            Button[] buttons = Success(Gui.OpenScreenAsync<ScreenMenu>()).GetComponentsInChildren<Button>();
+            Button[] buttons = Success(Gui.OpenScreenAsync<MenuScreen>()).GetComponentsInChildren<Button>();
             int presses = 0;
             buttons[1].onClick.AddListener(() => ++presses);
             yield return Click(mouse);
@@ -170,11 +170,11 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             Gamepad pad = AddDevice<Gamepad>();
             Mouse mouse = AddDevice<Mouse>();
-            HudHints template = Prefab<HudHints>("hints");
+            HintsHud template = Prefab<HintsHud>("hints");
             Button(template);
             Button(template, "Button_Next", Vector2.right * 160);
             StartGui();
-            Button[] buttons = Success(Gui.OpenHudAsync<HudHints>(Gui)).GetComponentsInChildren<Button>();
+            Button[] buttons = Success(Gui.OpenHudAsync<HintsHud>(Gui)).GetComponentsInChildren<Button>();
             int presses = 0;
             foreach (Button button in buttons)
             {

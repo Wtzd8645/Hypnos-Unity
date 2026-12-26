@@ -7,9 +7,9 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("TrailWindow", AllowsMultiple = true)]
     public sealed class TrailWindow : WindowBase<int>
     {
-        [SerializeField] private UiText title;
-        [SerializeField] private UiButton move;
-        [SerializeField] private UiButton close;
+        [SerializeField] private GuiText title;
+        [SerializeField] private GuiButton move;
+        [SerializeField] private GuiButton close;
 
         protected override void OnInitialize()
         {

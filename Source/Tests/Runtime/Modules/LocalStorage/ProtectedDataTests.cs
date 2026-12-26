@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("Behavior")]
-    public sealed class ProtectedDataTests : StorageTestBase
+    public sealed class ProtectedDataTests : StorageFixture
     {
         private const string Key = "current";
         private const string Secret = "A recognizable protected value that must never appear in the file. 0123456789";

@@ -7,11 +7,11 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("Notices")]
     public sealed class NoticeScreen : ScreenBase
     {
-        [SerializeField] private UiButton download;
-        [SerializeField] private UiButton archive;
-        [SerializeField] private UiButton undo;
-        [SerializeField] private UiButton back;
-        [SerializeField] private UiText feedback;
+        [SerializeField] private GuiButton download;
+        [SerializeField] private GuiButton archive;
+        [SerializeField] private GuiButton undo;
+        [SerializeField] private GuiButton back;
+        [SerializeField] private GuiText feedback;
         [SerializeField] private RectTransform track;
 
         private Transform hiker;

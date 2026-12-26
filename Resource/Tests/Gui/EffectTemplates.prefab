@@ -4899,7 +4899,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ee459e974e3509d41a5847d37d50ba78, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.UiParticle
+  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.GuiParticle
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
@@ -4956,7 +4956,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 15be851c620663746b757c6a9952eb60, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.UiInverseMask
+  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.GuiInverseMask
   shape: {fileID: 0}
   graphicShader: {fileID: 4800000, guid: 923991505197ea349900f3e7fa5d0fae, type: 3}
   textShader: {fileID: 4800000, guid: 7e934b55566f3204cb39c54f45ebfb97, type: 3}
@@ -5007,7 +5007,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cf53d52c3d555e8478df5ce351a8f869, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.UiSoftMask
+  m_EditorClassIdentifier: Blanketmen.Hypnos.Gui::Blanketmen.Hypnos.Gui.GuiSoftMask
   shape: {fileID: 0}
   graphicShader: {fileID: 4800000, guid: 923991505197ea349900f3e7fa5d0fae, type: 3}
   textShader: {fileID: 4800000, guid: 7e934b55566f3204cb39c54f45ebfb97, type: 3}

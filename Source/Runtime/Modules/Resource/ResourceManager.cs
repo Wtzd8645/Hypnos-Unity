@@ -12,21 +12,21 @@ namespace Blanketmen.Hypnos.Resource
     /// </summary>
     public sealed class ResourceManager
     {
-        private static (IContentVersions versions, IContentProvider provider) CreateContent(ResourceOptions options, ContentStorage storage)
+        private static (IContentVersions versions, IContentProvider provider) CreateContent(ResourceConfig config, ContentStorage storage)
         {
 #if UNITY_EDITOR
-            if (options.EditorContent == EditorContent.Direct)
+            if (config.EditorContent == EditorContent.Direct)
             {
                 return EditorContent.Services.CreateDirectContent();
             }
-            if (options.EditorContent != null)
+            if (config.EditorContent != null)
             {
-                storage ??= new ContentStorage(options.StorageDirectory, EditorContent.Services.CreateInstaller(options.EditorContent));
+                storage ??= new ContentStorage(config.StorageDirectory, EditorContent.Services.CreateInstaller(config.EditorContent));
             }
 #endif
-            storage ??= new ContentStorage(options.StorageDirectory, CreateInstaller());
-            ContentVersions versions = new ContentVersions(storage, new ContentDownloads(options, storage));
-            return (versions, new ManifestContentProvider(storage, versions, options.Protections, options.LogCategory));
+            storage ??= new ContentStorage(config.StorageDirectory, CreateInstaller());
+            ContentVersions versions = new ContentVersions(storage, new ContentDownloads(config, storage));
+            return (versions, new ManifestContentProvider(storage, versions, config.Protections, config.LogCategory));
         }
 
         private static IInstallerContent CreateInstaller()
@@ -53,18 +53,18 @@ namespace Blanketmen.Hypnos.Resource
         /// <summary>Null until content is available. Direct loading starts with a local ID for the discovered asset IDs.</summary>
         public string CurrentVersionId => versions.CurrentVersionId;
 
-        public ResourceManager(ResourceOptions options) : this(options, null)
+        public ResourceManager(ResourceConfig config) : this(config, null)
         {
         }
 
-        internal ResourceManager(ResourceOptions options, ContentStorage storage)
+        internal ResourceManager(ResourceConfig config, ContentStorage storage)
         {
-            if (options == null)
+            if (config == null)
             {
-                throw new ArgumentNullException(nameof(options));
+                throw new ArgumentNullException(nameof(config));
             }
             IContentProvider provider;
-            (versions, provider) = CreateContent(options, storage);
+            (versions, provider) = CreateContent(config, storage);
             loading = new ContentLoading(provider);
         }
 
@@ -259,12 +259,12 @@ namespace Blanketmen.Hypnos.Resource
             try
             {
                 ResourceResult result = await startup.Task.AttachExternalCancellation(cancellationToken);
-                return ending != null || cancellationToken.IsCancellationRequested ? new ResourceResult(ResourceFailure.Canceled) : result;
+                return ending != null || cancellationToken.IsCancellationRequested ? new ResourceResult(ResourceFailureReason.Canceled) : result;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 await UniTask.SwitchToMainThread();
-                return new ResourceResult(ResourceFailure.Canceled);
+                return new ResourceResult(ResourceFailureReason.Canceled);
             }
         }
 
@@ -289,7 +289,7 @@ namespace Blanketmen.Hypnos.Resource
         private async UniTask CompleteEndAsync()
         {
             List<Exception> errors = new List<Exception>();
-            startup.TrySetResult(new ResourceResult(ResourceFailure.Canceled));
+            startup.TrySetResult(new ResourceResult(ResourceFailureReason.Canceled));
             try
             {
                 loading.CancelPending();

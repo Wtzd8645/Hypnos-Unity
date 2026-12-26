@@ -11,7 +11,7 @@ using UnityEngine.TestTools;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("Behavior")]
-    public sealed class GameSaveTests : StorageTestBase
+    public sealed class GameSaveTests : StorageFixture
     {
         private const string Slot = "slot";
         private const string OverlongName = "12345678901234567890123456789012345678901234567890123456789012345";

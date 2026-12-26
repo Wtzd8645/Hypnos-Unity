@@ -101,7 +101,7 @@ namespace Blanketmen.Hypnos.Gui
             }
             else if (hit != null)
             {
-                if (target.GetComponentInParent<UiTooltipTrigger>() is UiTooltipTrigger trigger && trigger.isActiveAndEnabled)
+                if (target.GetComponentInParent<GuiTooltipTrigger>() is GuiTooltipTrigger trigger && trigger.isActiveAndEnabled)
                 {
                     trigger.OnPress();
                 }

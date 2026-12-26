@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Blanketmen.Hypnos.Tests.LocalStorage
 {
     [Category("Behavior")]
-    public sealed class CustomFormatTests : StorageTestBase
+    public sealed class CustomFormatTests : StorageFixture
     {
         private static StoredDataStatus Read(LocalStorageManager manager, bool isProtected, out string value)
         {

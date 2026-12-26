@@ -87,36 +87,36 @@ namespace Blanketmen.Hypnos.LogManagement
             }
         }
 
-        public LogManager(LogOptions options = null)
+        public LogManager(LogConfig config = null)
         {
-            options ??= new LogOptions();
-            if (string.IsNullOrWhiteSpace(options.DirectoryPath))
+            config ??= new LogConfig();
+            if (string.IsNullOrWhiteSpace(config.DirectoryPath))
             {
-                throw new ArgumentException("A log directory is required.", nameof(options.DirectoryPath));
+                throw new ArgumentException("A log directory is required.", nameof(config.DirectoryPath));
             }
-            if (options.MaxFileBytes < 128 * 1024)
+            if (config.MaxFileBytes < 128 * 1024)
             {
-                throw new ArgumentOutOfRangeException(nameof(options.MaxFileBytes));
+                throw new ArgumentOutOfRangeException(nameof(config.MaxFileBytes));
             }
-            if (options.MaxTotalBytes < options.MaxFileBytes)
+            if (config.MaxTotalBytes < config.MaxFileBytes)
             {
-                throw new ArgumentOutOfRangeException(nameof(options.MaxTotalBytes));
+                throw new ArgumentOutOfRangeException(nameof(config.MaxTotalBytes));
             }
-            ValidateLevel(options.MinimumLevel);
+            ValidateLevel(config.MinimumLevel);
             try
             {
-                Logging.ValidateCategory(options.UnityCategory);
+                Logging.ValidateCategory(config.UnityCategory);
             }
             catch (ArgumentOutOfRangeException)
             {
-                throw new ArgumentOutOfRangeException(nameof(options.UnityCategory), options.UnityCategory,
+                throw new ArgumentOutOfRangeException(nameof(config.UnityCategory), config.UnityCategory,
                     "A category must have exactly one bit set.");
             }
 
-            unityCategory = options.UnityCategory;
-            minimumLevel = options.MinimumLevel;
-            categoryFilter = options.CategoryFilter;
-            isDiagnosticMode = options.IsDiagnosticMode;
+            unityCategory = config.UnityCategory;
+            minimumLevel = config.MinimumLevel;
+            categoryFilter = config.CategoryFilter;
+            isDiagnosticMode = config.IsDiagnosticMode;
 
             LogEntry started;
             lock (gate)
@@ -130,7 +130,7 @@ namespace Blanketmen.Hypnos.LogManagement
                 Active = this;
                 try
                 {
-                    writer = new LogFileWriter(options);
+                    writer = new LogFileWriter(config);
                     writer.Open();
                 }
                 catch (Exception error)

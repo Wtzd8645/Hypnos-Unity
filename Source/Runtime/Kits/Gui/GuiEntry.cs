@@ -97,7 +97,7 @@ namespace Blanketmen.Hypnos.Gui
             {
                 if (!instance.TryGetComponent(out Graphic graphic))
                 {
-                    graphic = instance.gameObject.AddComponent<UiNonDrawingGraphic>();
+                    graphic = instance.gameObject.AddComponent<GuiNonDrawingGraphic>();
                 }
                 graphic.raycastTarget = true;
             }
@@ -163,11 +163,11 @@ namespace Blanketmen.Hypnos.Gui
         {
             if (motion == GuiMotion.None && transitions.Length != 0)
             {
-                UiSafeArea[] areas = view.GetComponentsInChildren<UiSafeArea>();
+                GuiSafeArea[] areas = view.GetComponentsInChildren<GuiSafeArea>();
                 if (areas.Length != 0)
                 {
                     LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)view.transform);
-                    foreach (UiSafeArea area in areas)
+                    foreach (GuiSafeArea area in areas)
                     {
                         area.Fit();
                     }

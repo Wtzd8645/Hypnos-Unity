@@ -24,7 +24,7 @@ namespace Blanketmen.Hypnos.Resource
         {
             ResourceResult<ContentManifest> result = ContentManifest.Read(bytes);
             return result.IsSuccess && result.Value.VersionId != versionId
-                ? new ResourceResult<ContentManifest>(ResourceFailure.FileDamaged)
+                ? new ResourceResult<ContentManifest>(ResourceFailureReason.FileDamaged)
                 : result;
         }
 
@@ -88,32 +88,32 @@ namespace Blanketmen.Hypnos.Resource
         }
 
         // Check length before committing. Short transfers remain resumable until discarded by the downloader.
-        public ResourceFailure CommitPartial(ContentFile file) => Commit(Partial(file.Hash), file);
+        public ResourceFailureReason CommitPartial(ContentFile file) => Commit(Partial(file.Hash), file);
 
-        private ResourceFailure Commit(string path, ContentFile file)
+        private ResourceFailureReason Commit(string path, ContentFile file)
         {
             try
             {
                 if (!Matches(path, file))
                 {
-                    return ResourceFailure.FileDamaged;
+                    return ResourceFailureReason.FileDamaged;
                 }
 
                 files.Replace(path, Completed(file.Hash));
-                return ResourceFailure.None;
+                return ResourceFailureReason.None;
             }
             catch (Exception error) when (StorageErrors.IsInsufficientSpace(error))
             {
-                return ResourceFailure.InsufficientSpace;
+                return ResourceFailureReason.InsufficientSpace;
             }
         }
 
-        public async UniTask<ResourceFailure> ReadInstallerAsync()
+        public async UniTask<ResourceFailureReason> ReadInstallerAsync()
         {
             byte[] bytes = await installer.ReadManifestAsync();
             if (bytes == null)
             {
-                return ResourceFailure.None;
+                return ResourceFailureReason.None;
             }
 
             ResourceResult<ContentManifest> result = ContentManifest.Read(bytes);
@@ -147,10 +147,10 @@ namespace Blanketmen.Hypnos.Resource
                 }
             }
             BuiltInManifest = result.Value;
-            return ResourceFailure.None;
+            return ResourceFailureReason.None;
         }
 
-        private ResourceFailure WriteAtomically(string path, byte[] bytes)
+        private ResourceFailureReason WriteAtomically(string path, byte[] bytes)
         {
             string temporary = path + ".tmp";
             try
@@ -168,11 +168,11 @@ namespace Blanketmen.Hypnos.Resource
                 }
                 stream.Dispose();
                 files.Replace(temporary, path);
-                return ResourceFailure.None;
+                return ResourceFailureReason.None;
             }
             catch (Exception error) when (StorageErrors.IsInsufficientSpace(error))
             {
-                return ResourceFailure.InsufficientSpace;
+                return ResourceFailureReason.InsufficientSpace;
             }
         }
 
@@ -186,12 +186,12 @@ namespace Blanketmen.Hypnos.Resource
                 return new ResourceResult<ContentManifest>(BuiltInManifest);
             }
             ResourceResult<ContentManifest> result = File.Exists(path) ? ParseManifest(versionId, File.ReadAllBytes(path)) : null;
-            return result == null || result.Failure == ResourceFailure.FileDamaged
-                ? new ResourceResult<ContentManifest>(ResourceFailure.ManifestNotFound)
+            return result == null || result.Failure == ResourceFailureReason.FileDamaged
+                ? new ResourceResult<ContentManifest>(ResourceFailureReason.ManifestNotFound)
                 : result;
         }
 
-        public ResourceFailure SaveManifest(string versionId, byte[] bytes)
+        public ResourceFailureReason SaveManifest(string versionId, byte[] bytes)
         {
             string path = ManifestPath(versionId);
             ResourceResult<ContentManifest> result = ParseManifest(versionId, bytes);
@@ -223,7 +223,7 @@ namespace Blanketmen.Hypnos.Resource
             }
         }
 
-        public ResourceFailure WriteActivation(string versionId)
+        public ResourceFailureReason WriteActivation(string versionId)
         {
             string body = CheckedHash(versionId) + "\n" + BuiltInManifest?.VersionId;
             string checksum = ContentHash.Compute(Encoding.ASCII.GetBytes(body));
@@ -290,7 +290,7 @@ namespace Blanketmen.Hypnos.Resource
             string location = GetLocation(file.Hash);
             if (location == null)
             {
-                return UniTask.FromResult(new ResourceResult<string>(ResourceFailure.NotDownloaded));
+                return UniTask.FromResult(new ResourceResult<string>(ResourceFailureReason.NotDownloaded));
             }
             if (installer is not IPackagedInstallerContent source || location == Completed(file.Hash))
             {
@@ -323,17 +323,17 @@ namespace Blanketmen.Hypnos.Resource
                     throw;
                 }
                 destination.Dispose();
-                ResourceFailure failure = await UniTask.RunOnThreadPool(() => Commit(path, file));
-                if (failure == ResourceFailure.FileDamaged)
+                ResourceFailureReason failure = await UniTask.RunOnThreadPool(() => Commit(path, file));
+                if (failure == ResourceFailureReason.FileDamaged)
                 {
                     MarkDamaged(file.Hash);
                 }
-                result = failure == ResourceFailure.None ? new ResourceResult<string>(Completed(file.Hash))
+                result = failure == ResourceFailureReason.None ? new ResourceResult<string>(Completed(file.Hash))
                     : new ResourceResult<string>(failure);
             }
             catch (Exception error) when (StorageErrors.IsInsufficientSpace(error))
             {
-                result = new ResourceResult<string>(ResourceFailure.InsufficientSpace);
+                result = new ResourceResult<string>(ResourceFailureReason.InsufficientSpace);
             }
             catch (Exception error)
             {

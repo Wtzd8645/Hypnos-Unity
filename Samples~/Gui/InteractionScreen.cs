@@ -7,9 +7,9 @@ namespace Blanketmen.Hypnos.Samples.Gui
     [GuiContent("Interaction")]
     public sealed class InteractionScreen : ScreenBase
     {
-        [SerializeField] private UiButton zone;
-        [SerializeField] private UiText counter;
-        [SerializeField] private UiButton back;
+        [SerializeField] private GuiButton zone;
+        [SerializeField] private GuiText counter;
+        [SerializeField] private GuiButton back;
 
         private int hits;
 
