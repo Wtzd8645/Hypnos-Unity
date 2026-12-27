@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
-using System.Text;
 using Cysharp.Threading.Tasks;
 
 namespace Blanketmen.Hypnos.Resource
@@ -208,13 +207,13 @@ namespace Blanketmen.Hypnos.Resource
                 {
                     return null;
                 }
-                string[] fields = File.ReadAllText(ActivationPath(), Encoding.ASCII).Split('\n');
+                string[] fields = File.ReadAllText(ActivationPath(), System.Text.Encoding.ASCII).Split('\n');
                 if (fields.Length != 3 || !ContentHash.IsValid(fields[0]) ||
                     fields[1] != (BuiltInManifest?.VersionId ?? string.Empty))
                 {
                     return null;
                 }
-                byte[] body = Encoding.ASCII.GetBytes(fields[0] + "\n" + fields[1]);
+                byte[] body = System.Text.Encoding.ASCII.GetBytes(fields[0] + "\n" + fields[1]);
                 return ContentHash.Compute(body) == fields[2] ? fields[0] : null;
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
@@ -226,8 +225,8 @@ namespace Blanketmen.Hypnos.Resource
         public ResourceFailureReason WriteActivation(string versionId)
         {
             string body = CheckedHash(versionId) + "\n" + BuiltInManifest?.VersionId;
-            string checksum = ContentHash.Compute(Encoding.ASCII.GetBytes(body));
-            return WriteAtomically(ActivationPath(), Encoding.ASCII.GetBytes(body + "\n" + checksum));
+            string checksum = ContentHash.Compute(System.Text.Encoding.ASCII.GetBytes(body));
+            return WriteAtomically(ActivationPath(), System.Text.Encoding.ASCII.GetBytes(body + "\n" + checksum));
         }
 
         public void Cleanup(ContentManifest current, IEnumerable<string> filesInUse, IEnumerable<string> versionsInUse)

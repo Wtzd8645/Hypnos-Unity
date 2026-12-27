@@ -25,7 +25,7 @@ namespace Blanketmen.Hypnos.LogManagement
 
         internal static byte[] Header()
         {
-            return Encoding.UTF8.GetBytes(string.Join("\t", "1", DateTime.UtcNow.ToString("O"),
+            return System.Text.Encoding.UTF8.GetBytes(string.Join("\t", "1", DateTime.UtcNow.ToString("O"),
                 HeaderValue(EnvironmentManager.GameVersion), HeaderValue(EnvironmentManager.OperatingSystem),
                 HeaderValue(SystemInfo.processorType), EnvironmentManager.MemorySize.ToString(CultureInfo.InvariantCulture),
                 HeaderValue(SystemInfo.graphicsDeviceName)) + "\n");
@@ -40,13 +40,13 @@ namespace Blanketmen.Hypnos.LogManagement
             {
                 line.Append('\t').Append(Escape(key)).Append('\t').Append(Escape(value));
             }
-            byte[] bytes = Encoding.UTF8.GetBytes(line.Append('\n').ToString());
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(line.Append('\n').ToString());
             if (bytes.Length <= MaxEntryBytes)
             {
                 return bytes;
             }
 
-            byte[] suffix = Encoding.ASCII.GetBytes("\\!" + bytes.Length.ToString(CultureInfo.InvariantCulture) + "\n");
+            byte[] suffix = System.Text.Encoding.ASCII.GetBytes("\\!" + bytes.Length.ToString(CultureInfo.InvariantCulture) + "\n");
             int end = MaxEntryBytes - suffix.Length;
             while ((bytes[end] & 0xc0) == 0x80)
             {

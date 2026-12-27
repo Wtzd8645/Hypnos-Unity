@@ -10,7 +10,7 @@ namespace Blanketmen.Hypnos.Resource
     internal sealed class ContentManifest
     {
         internal const int FormatVersion = 1;
-        private static readonly Encoding TextEncoding = new UTF8Encoding(false, true);
+        private static readonly System.Text.Encoding TextEncoding = new UTF8Encoding(false, true);
 
         public static ResourceResult<ContentManifest> Read(byte[] bytes)
         {

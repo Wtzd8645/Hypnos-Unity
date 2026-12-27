@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 
 namespace Blanketmen.Hypnos.Resource
 {
@@ -15,10 +14,10 @@ namespace Blanketmen.Hypnos.Resource
 
         public static byte[] WriteFileList(IEnumerable<string> hashes)
         {
-            return Encoding.UTF8.GetBytes(string.Join("\n", hashes.Distinct().OrderBy(hash => hash, StringComparer.Ordinal)));
+            return System.Text.Encoding.UTF8.GetBytes(string.Join("\n", hashes.Distinct().OrderBy(hash => hash, StringComparer.Ordinal)));
         }
 
         public static string[] ReadFileList(byte[] list) =>
-            Encoding.UTF8.GetString(list).Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            System.Text.Encoding.UTF8.GetString(list).Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
     }
 }
