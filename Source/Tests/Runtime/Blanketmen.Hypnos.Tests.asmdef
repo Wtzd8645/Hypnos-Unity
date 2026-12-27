@@ -3,7 +3,6 @@
     "rootNamespace": "Blanketmen.Hypnos.Tests",
     "references": [
         "Blanketmen.Hypnos.Foundation",
-        "Blanketmen.Hypnos",
         "UnityEngine.TestRunner"
     ],
     "includePlatforms": [],

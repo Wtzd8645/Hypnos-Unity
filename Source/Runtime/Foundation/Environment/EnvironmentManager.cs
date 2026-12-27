@@ -7,7 +7,6 @@ namespace Blanketmen.Hypnos
     public class EnvironmentManager
     {
         public const string UnityEngineAssemblyName = "Assembly-CSharp";
-        public const string FrameworkAssemblyName = "Blanketmen.Hypnos";
 
         public static string UniqueIdentifier => SystemInfo.deviceUniqueIdentifier;
         public static string OperatingSystem => SystemInfo.operatingSystem;

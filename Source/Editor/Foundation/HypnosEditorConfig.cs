@@ -54,7 +54,6 @@ namespace Blanketmen.Hypnos.Editor
             {
                 EnvironmentManager.UnityEngineAssemblyName,
                 UnityEditorAssemblyName,
-                EnvironmentManager.FrameworkAssemblyName,
                 "Blanketmen.Hypnos.Foundation",
                 FrameworkEditorAssemblyName
             };
