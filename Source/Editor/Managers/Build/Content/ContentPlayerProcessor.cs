@@ -8,51 +8,89 @@ using UnityEditor.UnityLinker;
 
 namespace Blanketmen.Hypnos.Editor.Build
 {
+    /// <summary>Builds the content of the active Build Profile and adds the built-in content to each player build.</summary>
     internal sealed class ContentPlayerProcessor : BuildPlayerProcessor, IUnityLinkerProcessor
     {
+        private const string StagingRoot = "Library/Hypnos";
+
+        // Unity uses separate processor instances for the callbacks of a player build.
         private static string activeDirectory;
 
-        internal static bool Build(EditionConfig edition, BuildPlayerOptions options)
+        private static void DeleteStaging()
         {
-            if (activeDirectory != null)
+            activeDirectory = null;
+            if (!Directory.Exists(StagingRoot))
             {
-                throw new InvalidOperationException("A content player build is already active.");
+                return;
             }
-            string staging = Path.GetFullPath(Path.Combine("Library", "Hypnos", Guid.NewGuid().ToString("N")));
-            if (!new ContentBuilder().TryPrepareInstaller(edition, staging, out string error))
+            foreach (string directory in Directory.GetDirectories(StagingRoot))
             {
-                Logging.Record(LogLevel.Error, Logging.HypnosCategory, nameof(ContentPlayerProcessor), error);
-                return false;
-            }
-            activeDirectory = staging;
-            try
-            {
-                BuildReport report = BuildPipeline.BuildPlayer(options);
-                return report != null && report.summary.result == BuildResult.Succeeded;
-            }
-            finally
-            {
-                activeDirectory = null;
                 try
                 {
-                    Directory.Delete(staging, true);
+                    Directory.Delete(directory, true);
                 }
-                catch (Exception errorDuringCleanup)
+                catch (Exception error)
                 {
-                    Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(ContentPlayerProcessor), $"Failed to remove '{staging}': {errorDuringCleanup}");
+                    LogWarning($"Failed to remove '{directory}': {error}");
                 }
             }
         }
+
+        private static void BuildContent(ContentBuilder builder, BuildProfileContent content, BuildTarget target)
+        {
+            ContentBuildResult result;
+            try
+            {
+                result = builder.Build(content.Config, content.ProfileName, target);
+            }
+            catch (ArgumentException error)
+            {
+                throw new BuildFailedException(error.Message);
+            }
+            foreach (ContentIssue warning in result.Warnings)
+            {
+                LogWarning(warning.ToString());
+            }
+            if (!result.IsSuccess)
+            {
+                // The Console lists only the first line of an exception message.
+                throw new BuildFailedException($"Content build for '{content.ProfileName}' failed. " +
+                    string.Join("\n", result.Errors));
+            }
+        }
+
+        private static void LogWarning(string message) =>
+            Logging.Record(LogLevel.Warning, Logging.HypnosCategory, nameof(ContentPlayerProcessor), message);
 
         public override int callbackOrder => 0;
 
         public override void PrepareForBuild(BuildPlayerContext context)
         {
-            if (activeDirectory != null)
+            DeleteStaging();
+            BuildProfileContent content = BuildProfileContent.ResolveActive();
+            if (!content.HasConfig)
             {
-                context.AddAdditionalPathToStreamingAssets(Path.Combine(activeDirectory, InstallerLayout.DirectoryName),
-                    InstallerLayout.DirectoryName);
+                return;
             }
+            if (content.Error != null)
+            {
+                throw new BuildFailedException(content.Error);
+            }
+
+            BuildTarget target = context.BuildPlayerOptions.target;
+            ContentBuilder builder = new ContentBuilder();
+            BuildContent(builder, content, target);
+
+            string staging = Path.GetFullPath(Path.Combine(StagingRoot, Guid.NewGuid().ToString("N")));
+            if (!builder.TryPrepareInstaller(content.ProfileName, target, staging, out string error))
+            {
+                throw new BuildFailedException(error);
+            }
+            // Player builds block the editor loop, so this runs only after the build ends, however it ends.
+            EditorApplication.delayCall += DeleteStaging;
+            context.AddAdditionalPathToStreamingAssets(Path.Combine(staging, InstallerLayout.DirectoryName),
+                InstallerLayout.DirectoryName);
+            activeDirectory = staging;
         }
 
         public string GenerateAdditionalLinkXmlFile(BuildReport report, UnityLinkerBuildPipelineData data)

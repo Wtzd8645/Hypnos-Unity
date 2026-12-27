@@ -84,7 +84,7 @@ AudioMixerSnapshotController:
         [UnityTest]
         public IEnumerator PlayerControllersAndMixersLoadInBothModesWhileEditorSettingsAreExcluded() => UniTask.ToCoroutine(async () =>
         {
-            string name = edition.name;
+            string name = profileName;
             AssetGroupConfig group = Group(name);
             group.IsBuiltIn = true;
             EditorUtility.SetDirty(group);
@@ -97,15 +97,15 @@ AudioMixerSnapshotController:
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<AudioMixer>(folder + "Sound.mixer"));
 
             ContentBuilder builder = new ContentBuilder(releases);
-            ContentPlan plan = builder.Check(edition);
+            ContentPlan plan = builder.Check(config, target);
             CollectionAssert.AreEquivalent(new[] { folder + "Editor.asset" }, plan.Warnings.Select(issue => issue.Location));
             CollectionAssert.AreEquivalent(new[] { name + "/Motion.controller", name + "/Sound.mixer" },
                 plan.Assets.Select(asset => asset.AssetId));
 
-            ContentBuildResult build = builder.Build(edition);
+            ContentBuildResult build = builder.Build(config, profileName, target);
             Assert.IsTrue(build.IsSuccess, string.Join("\n", build.Errors));
             string installer = Path.Combine(releases, "installer");
-            Assert.IsTrue(builder.TryPrepareInstaller(edition, installer, out string error), error);
+            Assert.IsTrue(builder.TryPrepareInstaller(profileName, target, installer, out string error), error);
             string storage = Path.Combine(releases, "storage");
             FileInstallerContent files = new FileInstallerContent(Path.Combine(installer, InstallerLayout.DirectoryName));
             await CheckLoads(new ResourceManager(new ResourceConfig(storage), new ContentStorage(storage, files)), name);

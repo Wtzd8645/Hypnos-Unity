@@ -29,17 +29,17 @@ namespace Blanketmen.Hypnos.Editor.Build
             File.WriteAllText(Path.Combine(staging, Latest), checksum + "\n" + body);
         }
 
-        internal static (byte[] manifest, byte[] fileList, string release, string link) Read(string editionPath, BuildTarget target)
+        internal static (byte[] manifest, byte[] fileList, string release, string link) Read(string outputPath, BuildTarget target)
         {
-            string record = File.ReadAllText(Path.Combine(editionPath, Latest));
+            string record = File.ReadAllText(Path.Combine(outputPath, Latest));
             string[] fields = record.Split(new[] { '\n' }, 5);
             if (fields.Length != 5 || !ContentHash.IsValid(fields[2]) || fields[1] != target.ToString() ||
                 ContentHash.Compute(System.Text.Encoding.UTF8.GetBytes(record.Substring(record.IndexOf('\n') + 1))) != fields[0])
             {
-                throw new InvalidDataException($"Missing or damaged content record for {target} at '{editionPath}'.");
+                throw new InvalidDataException($"Missing or damaged content record for {target} at '{outputPath}'.");
             }
             string version = fields[2];
-            string release = Path.Combine(editionPath, Releases, version);
+            string release = Path.Combine(outputPath, Releases, version);
             byte[] bytes = File.ReadAllBytes(Path.Combine(release, version));
             ResourceResult<ContentManifest> result = ContentManifest.Read(bytes);
             if (!result.IsSuccess || result.Value.VersionId != version)
@@ -57,9 +57,9 @@ namespace Blanketmen.Hypnos.Editor.Build
             return (bytes, list, release, fields[4]);
         }
 
-        internal static void Prepare(string editionPath, BuildTarget target, string destination)
+        internal static void Prepare(string outputPath, BuildTarget target, string destination)
         {
-            (byte[] bytes, byte[] list, string release, string link) = Read(editionPath, target);
+            (byte[] bytes, byte[] list, string release, string link) = Read(outputPath, target);
             string directory = Directory.CreateDirectory(Path.Combine(destination, InstallerLayout.DirectoryName)).FullName;
             foreach (string hash in InstallerLayout.ReadFileList(list))
             {

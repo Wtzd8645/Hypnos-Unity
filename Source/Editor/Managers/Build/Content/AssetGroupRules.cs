@@ -20,7 +20,7 @@ namespace Blanketmen.Hypnos.Editor.Build
             foreach (string guid in groupGuids)
             {
                 string path = string.IsNullOrEmpty(guid) ? "" : AssetDatabase.GUIDToAssetPath(guid);
-                string location = $"{scope} [{index++}] {guid} {path}";
+                string location = $"{scope} [{index++}] {guid} {path}".TrimEnd();
                 if (string.IsNullOrEmpty(path) || AssetDatabase.GetMainAssetTypeAtPath(path) != typeof(AssetGroupConfig))
                 {
                     plan.errors.Add(new ContentIssue(location, "Group settings asset is missing."));

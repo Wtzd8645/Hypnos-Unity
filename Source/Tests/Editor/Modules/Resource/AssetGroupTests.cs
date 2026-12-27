@@ -15,13 +15,13 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Group("Gui");
             Write("Gui/Login/Panel.txt");
             ContentBuilder builder = new ContentBuilder();
-            Assert.AreEqual("Gui/Login/Panel.txt", builder.Check(edition).Units.Single().Assets.Single().AssetId);
+            Assert.AreEqual("Gui/Login/Panel.txt", builder.Check(config, target).Units.Single().Assets.Single().AssetId);
 
             AssetDatabase.CreateFolder(root, "Other");
             Assert.IsEmpty(AssetDatabase.MoveAsset(root + "/Gui", root + "/Other/Moved"));
             Write("Other/Moved/panel.txt");
             CollectionAssert.AreEquivalent(new[] { "Gui/Login/Panel.txt", "Gui/panel.txt" },
-                builder.Check(edition).Units.Single().Assets.Select(asset => asset.AssetId));
+                builder.Check(config, target).Units.Single().Assets.Select(asset => asset.AssetId));
         }
 
         [Test]
@@ -31,7 +31,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Write("Models/triangle.obj", "o Triangle\nv 0 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\n");
             Assert.IsNotEmpty(AssetDatabase.LoadAllAssetRepresentationsAtPath(root + "/Models/triangle.obj"));
 
-            ContentPlan plan = new ContentBuilder().Check(edition);
+            ContentPlan plan = new ContentBuilder().Check(config, target);
 
             Assert.IsEmpty(plan.Errors);
             Assert.AreEqual("Models/triangle.obj", plan.Units.Single().Assets.Single().AssetId);
@@ -50,7 +50,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Write("G/x/y/b.txt");
             Write("G/z/c.txt");
             SaveSceneCopy("G/x/s.unity");
-            ContentPlan plan = new ContentBuilder().Check(edition);
+            ContentPlan plan = new ContentBuilder().Check(config, target);
             CollectionAssert.AreEquivalent(expected, plan.Units.Select(unit => unit.Kind + ":" +
                 string.Join(",", unit.Assets.Select(asset => asset.AssetId).OrderBy(id => id, System.StringComparer.Ordinal))));
         }
@@ -79,7 +79,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             }
             Assert.IsNotEmpty(AssetDatabase.AssetPathToGUID(folder + "/imported.unknown"));
 
-            ContentPlan plan = new ContentBuilder().Check(edition);
+            ContentPlan plan = new ContentBuilder().Check(config, target);
 
             Assert.IsEmpty(plan.Errors);
             string[] expected = mode == BundlingMode.RawFile
@@ -101,7 +101,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         [TestCase("sameFolder")]
         [TestCase("nested")]
         [TestCase("protection")]
-        public void InvalidEditionReportsTheLocationAndReasonBeforeProducingContent(string problem)
+        public void InvalidGroupsReportTheLocationAndReasonBeforeProducingContent(string problem)
         {
             AssetGroupConfig first = Group("First");
             AssetGroupConfig second = Group("Second");
@@ -113,7 +113,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             {
                 case "settings":
                     Assert.IsTrue(AssetDatabase.DeleteAsset(location));
-                    location = edition.groupGuids[1];
+                    location = config.name + " [1]";
                     reason = "settings";
                     break;
                 case "folder":
@@ -155,10 +155,10 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                     break;
             }
             ContentBuilder builder = new ContentBuilder(releases);
-            ContentPlan plan = builder.Check(edition);
+            ContentPlan plan = builder.Check(config, target);
             Assert.IsTrue(plan.Errors.Any(error => error.Location.Contains(location) &&
                 error.Reason.IndexOf(reason, System.StringComparison.OrdinalIgnoreCase) >= 0));
-            ContentBuildResult result = builder.Build(edition);
+            ContentBuildResult result = builder.Build(config, profileName, target);
             Assert.IsFalse(result.IsSuccess);
             Assert.IsTrue(result.Errors.Any(error => error.Location.Contains(location)));
             Assert.IsFalse(System.IO.Directory.Exists(releases));
@@ -183,7 +183,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Assert.IsFalse(AssetDatabase.IsMainAssetAtPathLoaded(folder));
             Assert.IsFalse(AssetDatabase.IsMainAssetAtPathLoaded(otherPath));
 
-            ContentPlan plan = new ContentBuilder().Check(edition);
+            ContentPlan plan = new ContentBuilder().Check(config, target);
 
             Assert.AreEqual(3, plan.Errors.Count);
             Assert.IsTrue(plan.Errors.All(error => error.Location.Contains(path)));
@@ -200,9 +200,9 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Group("Data", BundlingMode.RawFile);
             Write("Data/file.unknown");
             Assert.IsEmpty(AssetDatabase.MoveAsset(root + "/Data.asset", root + "/Data/group.asset"));
-            Write("Data/Code.asmdef", "{\"name\":\"" + edition.name + "\"}");
+            Write("Data/Code.asmdef", "{\"name\":\"" + config.name + "\"}");
             Write("Data/Script.cs", "// Intentionally empty");
-            Write("Data/Other/Code.asmref", "{\"reference\":\"" + edition.name + "\"}");
+            Write("Data/Other/Code.asmref", "{\"reference\":\"" + config.name + "\"}");
             foreach (string file in new[] { "Script.cs", "Code.asmdef", "Other/Code.asmref" })
             {
                 string path = root + "/Data/" + file;
@@ -210,14 +210,14 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                 Assert.IsNotNull(AssetDatabase.GetMainAssetTypeAtPath(path), path);
             }
 
-            ContentPlan plan = new ContentBuilder().Check(edition);
+            ContentPlan plan = new ContentBuilder().Check(config, target);
 
             Assert.IsEmpty(plan.Errors);
             Assert.AreEqual("Data/file.unknown", plan.Units.Single().Assets.Single().AssetId);
         }
 
         [Test]
-        public void EditionContentListsPathsKindsAndGroupSettingsWithoutBuilding()
+        public void PlannedContentListsPathsKindsAndGroupSettingsWithoutBuilding()
         {
             AssetGroupConfig books = Group("Books");
             books.IsBuiltIn = true;
@@ -225,7 +225,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Write("Books/a.txt");
             Group("Tables", BundlingMode.RawFile);
             Write("Tables/b.bin");
-            ContentPlan plan = new ContentBuilder(releases).Check(edition);
+            ContentPlan plan = new ContentBuilder(releases).Check(config, target);
             books.Tags[0] = "edited";
 
             Assert.IsEmpty(plan.Errors);

@@ -9,12 +9,14 @@ namespace Blanketmen.Hypnos.Editor.Build
 {
     public sealed class ContentBuilder
     {
+        internal const string ReleaseDirectoryName = "Releases";
+
         private readonly string releases;
 
         private readonly Dictionary<string, IBundleBuildProtection> providers = new Dictionary<string, IBundleBuildProtection>(StringComparer.Ordinal);
         private readonly List<ContentIssue> discoveryErrors = new List<ContentIssue>();
 
-        public ContentBuilder(string releases = EditionConfig.ReleaseDirectoryName, IEnumerable<IBundleBuildProtection> protections = null)
+        public ContentBuilder(string releases = ReleaseDirectoryName, IEnumerable<IBundleBuildProtection> protections = null)
         {
             this.releases = Path.GetFullPath(releases);
             if (protections == null)
@@ -73,37 +75,63 @@ namespace Blanketmen.Hypnos.Editor.Build
             return true;
         }
 
-        public ContentPlan Check(EditionConfig edition)
+        /// <summary>Plans a build without writing files or changing assets.</summary>
+        public ContentPlan Check(ContentBuildConfig config, BuildTarget target)
         {
-            ContentPlan plan = AssetGroupRules.Calculate(edition.groupGuids, edition.name, edition.platform,
+            if (config == null)
+            {
+                throw new ArgumentNullException(nameof(config));
+            }
+            ContentPlan plan = AssetGroupRules.Calculate(config.GroupGuids, config.name, target,
                 shouldCheckFolderOverlap: true, isProtectionSupported: providers.ContainsKey);
             plan.errors.AddRange(discoveryErrors);
             return plan;
         }
 
-        public ContentBuildResult Build(EditionConfig edition)
+        /// <summary>
+        /// Builds and publishes content to the output directory for the Build Profile name. The caller ensures
+        /// that no other Build Profile uses the same name.
+        /// </summary>
+        public ContentBuildResult Build(ContentBuildConfig config, string profileName, BuildTarget target)
         {
-            ContentPlan plan = Check(edition);
+            ContentPlan plan = Check(config, target);
             if (plan.Errors.Count != 0)
             {
                 return new ContentBuildResult(plan);
             }
 
-            string editionPath = GetEditionPath(edition);
-            string staging = Path.Combine(editionPath, ".build-" + Guid.NewGuid().ToString("N"));
+            string outputPath = GetOutputPath(profileName);
+            ContentBuildResult result = BuildOutput(plan, outputPath, target);
+            if (result.IsSuccess)
+            {
+                try
+                {
+                    ContentBuildReport.Write(outputPath, profileName, target, result);
+                }
+                catch (Exception error)
+                {
+                    plan.warnings.Add(new ContentIssue(outputPath, $"Content was published, but the report could not be saved: {error}"));
+                }
+            }
+            return result;
+        }
+
+        private ContentBuildResult BuildOutput(ContentPlan plan, string outputPath, BuildTarget target)
+        {
+            string staging = Path.Combine(outputPath, ".build-" + Guid.NewGuid().ToString("N"));
             try
             {
                 ContentOutput output = new ContentOutput(staging);
-                new BundleCompiler(plan).Build(edition.platform, staging, output, providers);
+                new BundleCompiler(plan).Build(target, staging, output, providers);
                 foreach (BundlingUnit unit in plan.Units.Where(unit => unit.Kind == ContentKind.RawFile))
                 {
                     output.AddRawFile(unit);
                 }
-                return output.Publish(plan, editionPath, edition.platform);
+                return output.Publish(plan, outputPath, target);
             }
             catch (Exception error)
             {
-                plan.errors.Add(new ContentIssue(editionPath, error.ToString()));
+                plan.errors.Add(new ContentIssue(outputPath, error.ToString()));
                 return new ContentBuildResult(plan);
             }
             finally
@@ -122,32 +150,36 @@ namespace Blanketmen.Hypnos.Editor.Build
             }
         }
 
-        internal string GetEditionPath(EditionConfig edition)
+        internal string GetOutputPath(string profileName)
         {
-            if (string.IsNullOrWhiteSpace(edition.name) || edition.name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-                edition.name.Contains('\\'))
+            // Relative segments are valid file name characters but would leave the output directory.
+            if (string.IsNullOrWhiteSpace(profileName) || profileName is "." or ".." ||
+                profileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || profileName.Contains('\\'))
             {
-                throw new ArgumentException($"Invalid edition name '{edition.name}'.", nameof(edition));
+                throw new ArgumentException($"Invalid Build Profile name '{profileName}'.", nameof(profileName));
             }
-            return edition.GetDirectoryPath(releases);
+            return Path.Combine(releases, profileName);
         }
 
-        /// <summary>Creates a new directory with Hypnos streaming assets and a sibling link.xml.</summary>
-        public bool TryPrepareInstaller(EditionConfig edition, string destination, out string error)
+        /// <summary>
+        /// Creates a new directory with Hypnos streaming assets and a sibling link.xml from the latest successful
+        /// build for the Build Profile name and target.
+        /// </summary>
+        public bool TryPrepareInstaller(string profileName, BuildTarget target, string destination, out string error)
         {
-            string editionPath = GetEditionPath(edition);
+            string outputPath = GetOutputPath(profileName);
             destination = Path.GetFullPath(destination);
             string staging = destination + "." + Guid.NewGuid().ToString("N");
             try
             {
-                InstallerBuild.Prepare(editionPath, edition.platform, staging);
+                InstallerBuild.Prepare(outputPath, target, staging);
                 Directory.Move(staging, destination);
                 error = null;
                 return true;
             }
             catch (Exception failure)
             {
-                error = $"Cannot prepare installer for '{editionPath}': {failure}";
+                error = $"Cannot prepare installer for '{outputPath}': {failure}";
                 try
                 {
                     if (Directory.Exists(staging))

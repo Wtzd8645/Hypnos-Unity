@@ -35,6 +35,6 @@ namespace Blanketmen.Hypnos.Editor.Build
             return (provider, provider);
         }
 
-        public IInstallerContent CreateInstaller(EditorContent content) => new LatestBuildInstallerContent(content);
+        public IInstallerContent CreateLatestBuildInstaller() => new LatestBuildInstallerContent();
     }
 }

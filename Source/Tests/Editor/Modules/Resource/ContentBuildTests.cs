@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Blanketmen.Hypnos.Editor.Build;
 using Blanketmen.Hypnos.Resource;
 using NUnit.Framework;
@@ -68,7 +69,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         {
             Group("Other", BundlingMode.RawFile);
             Write("Other/excluded.txt", "excluded");
-            edition.groupGuids.Clear();
+            config.Groups = Array.Empty<AssetGroupConfig>();
             Group("Data", BundlingMode.RawFile).Tags = new[] { "base" };
             Group("Copy", BundlingMode.RawFile).Tags = new[] { "optional" };
             Write("Data/table.bin");
@@ -81,7 +82,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             {
                 File.SetAttributes(table, FileAttributes.ReadOnly);
                 File.SetAttributes(copy, FileAttributes.ReadOnly);
-                result = builder.Build(edition);
+                result = builder.Build(config, profileName, target);
                 Assert.IsTrue(File.GetAttributes(table).HasFlag(FileAttributes.ReadOnly));
                 Assert.IsTrue(File.GetAttributes(copy).HasFlag(FileAttributes.ReadOnly));
             }
@@ -111,8 +112,8 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             raw.ProtectionId = provider.Id;
             Write("Tables/b.bin");
             ContentBuilder empty = new ContentBuilder(releases, Array.Empty<IBundleBuildProtection>());
-            Assert.IsTrue(empty.Check(edition).Errors.Any(issue => issue.Reason.Contains(provider.Id)));
-            ContentBuildResult result = new ContentBuilder(releases).Build(edition);
+            Assert.IsTrue(empty.Check(config, target).Errors.Any(issue => issue.Reason.Contains(provider.Id)));
+            ContentBuildResult result = new ContentBuilder(releases).Build(config, profileName, target);
             ContentManifest manifest = Read(result);
             ManifestEntry entry = manifest.Entries["Books/a.txt"];
             ContentFile file = manifest.Files[entry.FileHash];
@@ -136,11 +137,11 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Write("Books/a.txt", "changed");
             provider.ShouldFail = true;
             ContentBuilder builder = new ContentBuilder(releases, new[] { provider });
-            ContentBuildResult failure = builder.Build(edition);
+            ContentBuildResult failure = builder.Build(config, profileName, target);
             Assert.IsFalse(failure.IsSuccess);
             Assert.IsTrue(failure.Errors.Any(error => error.Reason.Contains("Interrupted protection")));
             AssetDatabase.LoadAssetAtPath<AssetGroupConfig>(root + "/Books.asset").GroupName = "";
-            Assert.IsFalse(builder.Build(edition).IsSuccess);
+            Assert.IsFalse(builder.Build(config, profileName, target).IsSuccess);
             CollectionAssert.AreEquivalent(before, Directory.GetFiles(releases, "*", SearchOption.AllDirectories));
             Read(result);
         }
@@ -154,7 +155,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             {
                 AlternateProtection.ConfiguredId = isDuplicate ? new DefaultProtection().Id : " ";
                 ContentBuilder builder = new ContentBuilder(releases);
-                ContentPlan plan = builder.Check(edition);
+                ContentPlan plan = builder.Check(config, target);
                 string issue = plan.Errors.Single().ToString();
                 StringAssert.Contains(typeof(AlternateProtection).FullName, issue);
                 if (isDuplicate)
@@ -162,9 +163,9 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                     StringAssert.Contains(typeof(DefaultProtection).FullName, issue);
                     StringAssert.Contains(AlternateProtection.ConfiguredId, issue);
                 }
-                Assert.IsFalse(builder.Build(edition).IsSuccess);
+                Assert.IsFalse(builder.Build(config, profileName, target).IsSuccess);
                 Assert.IsFalse(Directory.Exists(releases));
-                Assert.IsEmpty(new ContentBuilder(releases, Array.Empty<IBundleBuildProtection>()).Check(edition).Errors);
+                Assert.IsEmpty(new ContentBuilder(releases, Array.Empty<IBundleBuildProtection>()).Check(config, target).Errors);
                 Assert.Throws<ArgumentException>(() => new ContentBuilder(releases,
                     new IBundleBuildProtection[] { new DefaultProtection(), new AlternateProtection() }));
             }
@@ -188,8 +189,8 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Prefab("C", palette);
             ContentBuilder builder = new ContentBuilder(releases);
             UnityEditor.Build.Pipeline.Utilities.BuildCache.PurgeCache(false);
-            ContentManifest cold = Read(builder.Build(edition));
-            ContentManifest warm = Read(builder.Build(edition));
+            ContentManifest cold = Read(builder.Build(config, profileName, target));
+            ContentManifest warm = Read(builder.Build(config, profileName, target));
             CollectionAssert.AreEquivalent(cold.Files.Keys, warm.Files.Keys);
             Assert.AreEqual(cold.VersionId, warm.VersionId);
 
@@ -200,30 +201,30 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             palette.renderQueue = 3100;
             EditorUtility.SetDirty(palette);
             AssetDatabase.SaveAssetIfDirty(palette);
-            ContentManifest changed = Read(builder.Build(edition));
+            ContentManifest changed = Read(builder.Build(config, profileName, target));
             Assert.AreNotEqual(paletteHash, changed.Entries[PaletteId].FileHash);
             CollectionAssert.IsSubsetOf(warm.Files.Keys.Where(hash => hash != paletteHash), changed.Files.Keys);
 
             Prefab("C", AssetDatabase.LoadAssetAtPath<Material>(root + "/Palette/red.mat"),
                 AssetDatabase.LoadAssetAtPath<Material>(root + "/shared.mat"));
-            ContentManifest added = Read(builder.Build(edition));
+            ContentManifest added = Read(builder.Build(config, profileName, target));
             string previous = changed.Entries["C/item.prefab"].FileHash;
             Assert.AreNotEqual(previous, added.Entries["C/item.prefab"].FileHash);
             CollectionAssert.IsSubsetOf(changed.Files.Keys.Where(hash => hash != previous), added.Files.Keys);
 
             Prefab("C", AssetDatabase.LoadAssetAtPath<Material>(root + "/Palette/red.mat"));
-            ContentManifest removed = Read(builder.Build(edition));
+            ContentManifest removed = Read(builder.Build(config, profileName, target));
             string usingShared = added.Entries["C/item.prefab"].FileHash;
             Assert.AreNotEqual(usingShared, removed.Entries["C/item.prefab"].FileHash);
             CollectionAssert.IsSubsetOf(added.Files.Keys.Where(hash => hash != usingShared), removed.Files.Keys);
         }
 
         [Test]
-        public void InstallerUsesTheLastSuccessfulEditionIncludingBuiltInDependenciesAndRejectsDamage()
+        public void InstallerUsesTheLastSuccessfulBuildForTheNameIncludingBuiltInDependenciesAndRejectsDamage()
         {
             ContentBuilder builder = new ContentBuilder(releases);
             string staging = Path.Combine(releases, "installer");
-            Assert.IsFalse(builder.TryPrepareInstaller(edition, staging, out _));
+            Assert.IsFalse(builder.TryPrepareInstaller(profileName, target, staging, out _));
             AssetGroupConfig builtIn = Group("Base");
             builtIn.IsBuiltIn = true;
             EditorUtility.SetDirty(builtIn);
@@ -232,21 +233,19 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             Group("Optional");
             Write("Optional/a.txt");
             Prefab("Base", MaterialAsset("Palette/mat.mat"));
-            ContentBuildResult first = builder.Build(edition);
+            ContentBuildResult first = builder.Build(config, profileName, target);
             Read(first);
 
             Group("Data", BundlingMode.RawFile).IsBuiltIn = true;
             Write("Data/table.bin");
-            ContentBuildResult last = builder.Build(edition);
+            ContentBuildResult last = builder.Build(config, profileName, target);
             ContentManifest manifest = Read(last);
             Assert.AreNotEqual(first.VersionId, last.VersionId);
-            edition.id++;
-            Assert.IsFalse(builder.TryPrepareInstaller(edition, staging, out _));
-            edition.id--;
-            edition.groupGuids.Add(Guid.NewGuid().ToString("N"));
-            Assert.IsFalse(builder.Build(edition).IsSuccess);
+            Assert.IsFalse(builder.TryPrepareInstaller("Other" + profileName, target, staging, out _));
+            config.Groups = config.Groups.Append(null).ToArray();
+            Assert.IsFalse(builder.Build(config, profileName, target).IsSuccess);
 
-            Assert.IsTrue(builder.TryPrepareInstaller(edition, staging, out string error), error);
+            Assert.IsTrue(builder.TryPrepareInstaller(profileName, target, staging, out string error), error);
             string directory = Path.Combine(staging, InstallerLayout.DirectoryName);
             FileInstallerContent installer = new FileInstallerContent(directory);
             CollectionAssert.AreEqual(manifest.Write(), installer.ReadManifestAsync().GetAwaiter().GetResult());
@@ -263,7 +262,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             }
             StringAssert.Contains("TextAsset", File.ReadAllText(Path.Combine(staging, "link.xml")));
             File.WriteAllText(Path.Combine(last.DirectoryPath, rawHash), "bad");
-            Assert.IsFalse(builder.TryPrepareInstaller(edition, staging + "-damaged", out _));
+            Assert.IsFalse(builder.TryPrepareInstaller(profileName, target, staging + "-damaged", out _));
         }
 
         [Test]
@@ -271,7 +270,7 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         {
             Group("Levels");
             string path = SaveSceneCopy("Levels/Map.unity");
-            ContentBuildResult result = new ContentBuilder(releases).Build(edition);
+            ContentBuildResult result = new ContentBuilder(releases).Build(config, profileName, target);
             ContentManifest manifest = Read(result);
             ManifestEntry scene = manifest.Entries["Levels/Map.unity"];
             Assert.AreEqual(ContentKind.Scene, scene.Kind);
@@ -289,10 +288,18 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         }
 
         [Test]
-        public void PlayerBuildFailsWhenTheEditionHasNoContentBuild()
+        public void InvalidProfileNamesAreRejectedWithoutWritingFiles()
         {
-            UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(edition.name));
-            Assert.IsFalse(BuildConfigWindow.BuildExecutable(edition));
+            Group("Data", BundlingMode.RawFile);
+            Write("Data/table.bin");
+            ContentBuilder builder = new ContentBuilder(releases);
+            foreach (string name in new[] { " ", "Parent/Child", "Parent\\Child", ".." })
+            {
+                string message = Assert.Throws<ArgumentException>(() => builder.Build(config, name, target), name).Message;
+                // A blank name is identifiable only when quoted.
+                StringAssert.IsMatch("['\"]" + Regex.Escape(name) + "['\"]", message);
+            }
+            Assert.IsFalse(Directory.Exists(releases));
         }
 
         [Test]
@@ -301,12 +308,12 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             AssetGroupConfig group = Group("Books", BundlingMode.RawFile);
             Write("Books/data.txt");
             ContentBuilder builder = new ContentBuilder(releases);
-            ContentManifest first = Read(builder.Build(edition));
+            ContentManifest first = Read(builder.Build(config, profileName, target));
             group.IsBuiltIn = true;
-            ContentManifest second = Read(builder.Build(edition));
+            ContentManifest second = Read(builder.Build(config, profileName, target));
             Assert.AreEqual(first.VersionId, second.VersionId);
             string staging = Path.Combine(releases, "staging");
-            Assert.IsTrue(builder.TryPrepareInstaller(edition, staging, out string error), error);
+            Assert.IsTrue(builder.TryPrepareInstaller(profileName, target, staging, out string error), error);
             FileInstallerContent content = new FileInstallerContent(Path.Combine(staging, InstallerLayout.DirectoryName));
             Assert.IsTrue(File.Exists(content.GetLocation(second.Files.Keys.Single())));
         }

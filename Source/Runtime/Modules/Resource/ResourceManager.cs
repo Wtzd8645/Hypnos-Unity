@@ -21,7 +21,7 @@ namespace Blanketmen.Hypnos.Resource
             }
             if (config.EditorContent != null)
             {
-                storage ??= new ContentStorage(config.StorageDirectory, EditorContent.Services.CreateInstaller(config.EditorContent));
+                storage ??= new ContentStorage(config.StorageDirectory, EditorContent.Services.CreateLatestBuildInstaller());
             }
 #endif
             storage ??= new ContentStorage(config.StorageDirectory, CreateInstaller());

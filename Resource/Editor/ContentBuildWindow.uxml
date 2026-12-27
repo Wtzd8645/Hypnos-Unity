@@ -1,16 +1,43 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
     <Style src="ContentBuildWindow.uss" />
-    <ui:VisualElement name="Window_Content">
-        <ui:VisualElement name="Toolbar_Content">
-            <ui:Label name="Title_Edition" class="heading" />
-            <ui:Button name="Button_Refresh" text="Refresh preview" />
-            <ui:Button name="Button_BuildContent" text="Build Content" />
+    <ui:VisualElement name="Window_Content" class="row fill">
+        <ui:VisualElement name="Panel_BuildProfiles">
+            <ui:Label name="Heading_BuildProfiles" text="Build Profiles" class="heading" />
+            <ui:Label name="Hint_NoBuildProfiles" text="This project has no Build Profiles. Create one in the Build Profiles window." class="hint" />
+            <ui:ListView name="List_BuildProfiles" fixed-item-height="40" class="fill" />
         </ui:VisualElement>
-        <ui:ScrollView name="ScrollView_Content">
-            <ui:VisualElement name="List_Issues" />
+        <ui:ScrollView name="ScrollView_BuildProfile" class="fill">
+            <ui:Label name="Title_BuildProfile" class="heading" />
+            <ui:Label name="Value_Path" class="hint" />
+            <ui:VisualElement name="Panel_Config">
+                <ui:VisualElement name="Container_Config" class="row">
+                    <uie:ObjectField name="Input_Config" label="Content build config" class="fill" />
+                    <ui:Button name="Button_CreateConfig" text="New…" tooltip="Create a content build config and assign it" />
+                    <ui:Button name="Button_RemoveConfig" text="Remove" tooltip="Remove the reference and keep the asset" />
+                </ui:VisualElement>
+                <ui:HelpBox name="Message_SharedConfig" message-type="Info" />
+            </ui:VisualElement>
+            <ui:VisualElement name="Panel_Groups">
+                <ui:Label name="Heading_Groups" text="Asset groups" class="heading" />
+                <ui:ListView name="List_Groups" reorderable="true" reorder-mode="Animated" show-add-remove-footer="true" show-border="true" show-bound-collection-size="false" virtualization-method="DynamicHeight" />
+            </ui:VisualElement>
+            <ui:VisualElement name="Panel_Build">
+                <ui:Label name="Heading_Build" text="Content" class="heading" />
+                <ui:Label name="Value_Platform" />
+                <ui:VisualElement name="Toolbar_Content" class="row">
+                    <ui:Button name="Button_SetActive" text="Set Active" />
+                    <ui:Button name="Button_Refresh" text="Refresh preview" />
+                    <ui:Button name="Button_BuildContent" text="Build Content" />
+                </ui:VisualElement>
+                <ui:Label name="Hint_Build" class="hint" />
+                <ui:VisualElement name="List_Messages" />
+            </ui:VisualElement>
             <ui:Foldout name="Panel_Report" text="Last successful content build" value="false" />
-            <ui:Label name="Heading_Files" class="heading" />
-            <ui:VisualElement name="List_Files" />
+            <ui:VisualElement name="Panel_Preview">
+                <ui:VisualElement name="List_Issues" />
+                <ui:Label name="Heading_Files" class="heading" />
+                <ui:VisualElement name="List_Files" />
+            </ui:VisualElement>
         </ui:ScrollView>
     </ui:VisualElement>
 </ui:UXML>

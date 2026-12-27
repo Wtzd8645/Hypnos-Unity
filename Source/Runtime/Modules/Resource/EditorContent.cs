@@ -9,7 +9,7 @@ namespace Blanketmen.Hypnos.Resource
         CancellationToken PlayModeEnded { get; }
 
         (IContentVersions versions, IContentProvider provider) CreateDirectContent();
-        IInstallerContent CreateInstaller(EditorContent content);
+        IInstallerContent CreateLatestBuildInstaller();
     }
 #endif
 
@@ -17,6 +17,9 @@ namespace Blanketmen.Hypnos.Resource
     public sealed class EditorContent
     {
         public static EditorContent Direct { get; } = new EditorContent();
+
+        /// <summary>Uses the latest successful content build of the active Build Profile for the active build target.</summary>
+        public static EditorContent LatestBuild { get; } = new EditorContent();
 
 #if UNITY_EDITOR
         internal static IEditorContentServices Services { get; set; }
@@ -30,17 +33,8 @@ namespace Blanketmen.Hypnos.Resource
         internal static bool IsExitingPlayMode() => false;
 #endif
 
-        /// <summary>Uses the latest installer content for this edition and the active build target.</summary>
-        public static EditorContent LatestBuild(int editionId, string editionName) =>
-            new EditorContent(editionId, editionName);
-
-        internal int EditionId { get; }
-        internal string EditionName { get; }
-
-        private EditorContent(int editionId = 0, string editionName = null)
+        private EditorContent()
         {
-            EditionId = editionId;
-            EditionName = editionName;
         }
     }
 }

@@ -38,9 +38,9 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
             {
                 CreateAssets();
                 ContentBuilder builder = new ContentBuilder(releases, new[] { new Header("header") });
-                ContentBuildResult build = builder.Build(edition);
+                ContentBuildResult build = builder.Build(config, profileName, target);
                 Assert.IsTrue(build.IsSuccess, string.Join(", ", build.Errors.Select(issue => issue.Reason)));
-                Assert.IsTrue(builder.TryPrepareInstaller(edition, Path.GetFullPath(Output + "/installer"), out string error), error);
+                Assert.IsTrue(builder.TryPrepareInstaller(profileName, target, Path.GetFullPath(Output + "/installer"), out string error), error);
                 Directory.CreateDirectory(Output + "/release");
                 foreach (string file in Directory.GetFiles(build.DirectoryPath))
                 {

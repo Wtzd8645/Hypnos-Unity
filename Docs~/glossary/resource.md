@@ -30,7 +30,13 @@
 
 **清單 (Manifest)**　描述一個[內容版本](#content-version)所含的檔案、相依關係與[資源識別值](#asset-id)的資料。
 
+<a id="built-in-content"></a>
+
 **內建內容 (Built-in Content)**　隨安裝檔發布的[內容](#content)，不是指 Unity 引擎自帶的資源。
+
+<a id="content-build-config"></a>
+
+**內容建置設定 (Content Build Config)**　列出一次建置要納入哪些[資源群組](#asset-group)的設定，由 Unity 的 Build Profile 參照，同一份可由多個 Build Profile 共用。它只決定納入哪些群組，群組怎麼打包由資源群組自己決定。
 
 <a id="content-source"></a>
 

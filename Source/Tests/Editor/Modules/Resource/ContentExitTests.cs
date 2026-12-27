@@ -100,10 +100,10 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
                 Prefab(name);
             }
             ContentBuilder builder = new ContentBuilder(releases, new[] { header });
-            ContentBuildResult result = builder.Build(edition);
+            ContentBuildResult result = builder.Build(config, profileName, target);
             Assert.IsTrue(result.IsSuccess, string.Join(", ", result.Errors.Select(issue => issue.Reason)));
             string installer = Path.Combine(releases, "installer");
-            Assert.IsTrue(builder.TryPrepareInstaller(edition, installer, out string error), error);
+            Assert.IsTrue(builder.TryPrepareInstaller(profileName, target, installer, out string error), error);
         }
 
         [UnityTest, Timeout(45000)]

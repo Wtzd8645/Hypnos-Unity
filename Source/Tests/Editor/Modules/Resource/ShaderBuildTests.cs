@@ -97,7 +97,7 @@ ENDCG
             variants = new HashSet<string>();
             try
             {
-                before = builder.Build(edition);
+                before = builder.Build(config, profileName, target);
                 Assert.IsTrue(before.IsSuccess, string.Join("\n", before.Errors));
                 CheckVariants(variants);
             }
@@ -107,7 +107,7 @@ ENDCG
             }
 
             Write("Levels/Map.unity", original.Replace("m_Fog: 0", "m_Fog: 1"));
-            ContentBuildResult after = builder.Build(edition);
+            ContentBuildResult after = builder.Build(config, profileName, target);
             Assert.IsTrue(after.IsSuccess, string.Join("\n", after.Errors));
             Assert.AreNotEqual(Hash(before, "Levels/Map.unity"), Hash(after, "Levels/Map.unity"));
             Assert.AreEqual(Hash(before, "Fx/Independent.shader"), Hash(after, "Fx/Independent.shader"));

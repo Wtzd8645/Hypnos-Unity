@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build.Profile;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,131 +11,228 @@ namespace Blanketmen.Hypnos.Editor.Build
 {
     internal sealed partial class ContentBuildWindow : EditorWindow
     {
-        private const string ReportFileName = "content-build-report.txt";
+        private const string EditorName = "Content Build";
 
-        private static IEnumerable<string> FormatReport(EditionConfig edition, ContentBuildResult result)
+        private sealed class ProfileItem
         {
-            yield return $"{edition.name} · {edition.platform}";
-            yield return $"Version: {result.VersionId}";
-            yield return result.DirectoryPath;
-            foreach (ContentIssue issue in result.Warnings)
+            internal BuildProfile Profile { get; }
+            internal string Path { get; }
+            internal BuildProfileContent Content { get; }
+            internal bool IsActive { get; }
+
+            internal ProfileItem(BuildProfile profile, bool isActive)
             {
-                yield return $"Warning: {issue}";
-            }
-            yield return $"Shared bundles ({result.SharedBundles.Count})";
-            foreach (SharedBundle bundle in result.SharedBundles)
-            {
-                yield return $"{bundle.AssetPath} · {bundle.Hash}";
-                foreach (string user in bundle.UserHashes)
-                {
-                    yield return $"    Used by {user}";
-                }
-            }
-            yield return $"Published files ({result.AssetIdsByFile.Count})";
-            foreach (KeyValuePair<string, string[]> file in result.AssetIdsByFile)
-            {
-                yield return file.Key;
-                foreach (string id in file.Value)
-                {
-                    yield return $"    {id}";
-                }
+                Profile = profile;
+                Path = AssetDatabase.GetAssetPath(profile);
+                Content = BuildProfileContent.Resolve(profile);
+                IsActive = isActive;
             }
         }
 
-        [NonSerialized] private EditionConfig edition;
+        [MenuItem(HypnosEditorConfig.ProjectDir + EditorName, false, (int)EditorId.Build)]
+        private static void ShowWindow()
+        {
+            GetWindow<ContentBuildWindow>();
+        }
+
+        private static List<ProfileItem> FindProfiles()
+        {
+            BuildProfile active = BuildProfile.GetActiveBuildProfile();
+            return AssetDatabase.FindAssets("t:BuildProfile").Select(AssetDatabase.GUIDToAssetPath)
+                .Select(AssetDatabase.LoadAssetAtPath<BuildProfile>).Where(profile => profile != null)
+                .Select(profile => new ProfileItem(profile, profile == active))
+                .OrderBy(item => item.Content.ProfileName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.Path, StringComparer.Ordinal).ToList();
+        }
+
+        private static void AddConfig(BuildProfile profile, ContentBuildConfig config)
+        {
+            try
+            {
+                profile.AddComponent(config);
+            }
+            catch (ArgumentException)
+            {
+                // A reference to a deleted config is not returned by GetComponent but still blocks a new one.
+                profile.RemoveComponent<ContentBuildConfig>();
+                profile.AddComponent(config);
+            }
+        }
+
+        // Serialized because activating a Build Profile can reload the domain.
+        [SerializeField] private BuildProfile selectedProfile;
+
+        private List<ProfileItem> profiles = new List<ProfileItem>();
+
+        private ProfileItem Selected => profiles.Find(item => item.Profile == selectedProfile);
 
         private void OnEnable()
         {
-            titleContent = new GUIContent("Content Build");
-            minSize = new Vector2(440, 300);
+            titleContent = new GUIContent(EditorName);
+            minSize = new Vector2(680, 360);
             CreateView();
+            BuildProfile.activeProfileChanged += OnActiveProfileChanged;
+            Refresh();
         }
 
-        internal void ShowPreview(EditionConfig selection)
+        private void OnFocus()
         {
-            edition = selection;
-            ResetView();
-            if (edition == null)
+            // Builds started outside the window also replace the report.
+            ShowReport();
+        }
+
+        private void OnProjectChange()
+        {
+            Refresh();
+        }
+
+        private void OnDisable()
+        {
+            BuildProfile.activeProfileChanged -= OnActiveProfileChanged;
+            EditorApplication.delayCall -= Refresh;
+        }
+
+        private void Refresh()
+        {
+            profiles = FindProfiles();
+            if (Selected == null)
             {
+                ProfileItem initial = profiles.Find(item => item.IsActive) ?? profiles.FirstOrDefault();
+                selectedProfile = initial?.Profile;
+                messages.Clear();
+            }
+            ShowProfiles();
+            ShowSelection();
+        }
+
+        private void AssignConfig(ContentBuildConfig config)
+        {
+            messages.Clear();
+            ContentBuildConfig previous = BuildProfileContent.Resolve(selectedProfile).Config;
+            if (previous != null)
+            {
+                selectedProfile.RemoveComponent(previous);
+            }
+            if (config != null)
+            {
+                AddConfig(selectedProfile, config);
+            }
+            EditorUtility.SetDirty(selectedProfile);
+            AssetDatabase.SaveAssetIfDirty(selectedProfile);
+            Refresh();
+        }
+
+        private void CreateConfig(string path)
+        {
+            ContentBuildConfig config = CreateInstance<ContentBuildConfig>();
+            AssetDatabase.CreateAsset(config, path);
+            AssignConfig(config);
+        }
+
+        private void BuildContent()
+        {
+            messages.Clear();
+            BuildProfileContent content = BuildProfileContent.ResolveActive();
+            if (content.Error != null)
+            {
+                AddMessage(messages, $"Content build failed.\n{content.Error}", HelpBoxMessageType.Error);
+                return;
+            }
+            if (!content.HasConfig)
+            {
+                Refresh();
                 return;
             }
 
-            ContentBuilder builder = new ContentBuilder();
-            try
-            {
-                ContentPlan plan = builder.Check(edition);
-                ShowIssues(plan.Errors, plan.Warnings);
-                ShowFiles(plan);
-            }
-            catch (Exception error)
-            {
-                ShowError($"Could not preview '{edition.name}'.", error);
-            }
-            LoadReport(builder);
-        }
-
-        internal void Build(EditionConfig selection)
-        {
-            edition = selection;
-            ResetView();
-            ContentBuilder builder = new ContentBuilder();
             ContentBuildResult result;
             try
             {
-                result = builder.Build(edition);
+                result = new ContentBuilder().Build(content.Config, content.ProfileName, EditorUserBuildSettings.activeBuildTarget);
             }
             catch (Exception error)
             {
-                ShowError($"Could not build '{edition.name}'.", error);
-                LoadReport(builder);
+                ShowError(messages, $"Could not build '{content.ProfileName}'.", error);
                 return;
             }
 
-            if (!result.IsSuccess)
+            if (result.IsSuccess)
             {
-                AddIssue("Content build failed.", HelpBoxMessageType.Error);
-                ShowIssues(result.Errors, result.Warnings);
-                LoadReport(builder);
+                AddMessage(messages, "Content build succeeded.", HelpBoxMessageType.Info);
+                report.value = true;
+            }
+            else
+            {
+                AddMessage(messages, "Content build failed.", HelpBoxMessageType.Error);
+            }
+            AddIssues(messages, result.Errors, result.Warnings);
+            // Content builds load scenes, which can unload the assets shown here.
+            Refresh();
+        }
+
+        private void OnActiveProfileChanged(BuildProfile previous, BuildProfile current)
+        {
+            // The active platform may still be changing, and a player build may be starting.
+            EditorApplication.delayCall -= Refresh;
+            EditorApplication.delayCall += Refresh;
+        }
+
+        private void OnProfileSelected(IEnumerable<object> selection)
+        {
+            selectedProfile = selection.Cast<ProfileItem>().FirstOrDefault()?.Profile;
+            messages.Clear();
+            scrollView.scrollOffset = Vector2.zero;
+            ShowSelection();
+        }
+
+        private void OnConfigChanged(ChangeEvent<UnityEngine.Object> evt)
+        {
+            ContentBuildConfig config = (ContentBuildConfig)evt.newValue;
+            if (config != null && !EditorUtility.IsPersistent(config))
+            {
+                // Build Profiles hide unsaved objects as sub-assets.
+                messages.Clear();
+                AddMessage(messages, "Save the content build config as an asset before assigning it.", HelpBoxMessageType.Error);
+                ShowSelection();
                 return;
             }
+            AssignConfig(config);
+        }
 
-            AddIssue("Content build succeeded.", HelpBoxMessageType.Info);
-            string[] lines = FormatReport(edition, result).ToArray();
-            ShowReport(lines, true);
-            try
+        private void OnCreateConfigClick()
+        {
+            string path = EditorUtility.SaveFilePanelInProject("New Content Build Config", Selected.Content.ProfileName + " Content",
+                "asset", "Choose where to save the content build config.", Path.GetDirectoryName(Selected.Path));
+            if (!string.IsNullOrEmpty(path))
             {
-                File.WriteAllLines(Path.Combine(builder.GetEditionPath(edition), ReportFileName), lines);
-            }
-            catch (Exception error)
-            {
-                AddIssue($"Content was published, but the report could not be saved. {error.Message}", HelpBoxMessageType.Warning);
+                CreateConfig(path);
             }
         }
 
-        private void LoadReport(ContentBuilder builder)
+        private void OnRemoveConfigClick()
         {
-            try
-            {
-                string path = Path.Combine(builder.GetEditionPath(edition), ReportFileName);
-                if (File.Exists(path))
-                {
-                    ShowReport(File.ReadAllLines(path), false);
-                }
-            }
-            catch (Exception error)
-            {
-                AddIssue($"Cannot read the last report for '{edition.name}'. {error.Message}", HelpBoxMessageType.Warning);
-            }
+            AssignConfig(null);
         }
 
-        private void OnBuildClick()
+        private void OnGroupsChanged(SerializedObject config)
         {
-            Build(edition);
+            AssetDatabase.SaveAssetIfDirty(config.targetObject);
+            ShowPreview();
+        }
+
+        private void OnSetActiveClick()
+        {
+            BuildProfile.SetActiveBuildProfile(selectedProfile);
         }
 
         private void OnRefreshClick()
         {
-            ShowPreview(edition);
+            messages.Clear();
+            Refresh();
+        }
+
+        private void OnBuildClick()
+        {
+            BuildContent();
         }
     }
 }

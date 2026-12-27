@@ -67,13 +67,13 @@ namespace Blanketmen.Hypnos.Editor.Build
             entries.Add(new ManifestEntry(asset.AssetId, ContentKind.RawFile, hash));
         }
 
-        internal ContentBuildResult Publish(ContentPlan plan, string editionPath, UnityEditor.BuildTarget target)
+        internal ContentBuildResult Publish(ContentPlan plan, string outputPath, UnityEditor.BuildTarget target)
         {
             ContentManifest manifest = new ContentManifest(files.Values, entries);
             File.WriteAllBytes(Path.Combine(directory, manifest.VersionId), manifest.Write());
             string staging = Path.GetDirectoryName(directory);
             InstallerBuild.WriteRecord(staging, target, manifest, plan);
-            string parent = Directory.CreateDirectory(Path.Combine(editionPath, InstallerBuild.Releases)).FullName;
+            string parent = Directory.CreateDirectory(Path.Combine(outputPath, InstallerBuild.Releases)).FullName;
             string destination = Path.Combine(parent, manifest.VersionId);
             ContentBuildResult result = new ContentBuildResult(plan, manifest, destination, SharedBundles);
             bool isNew = !Directory.Exists(destination);
@@ -92,7 +92,7 @@ namespace Blanketmen.Hypnos.Editor.Build
                 }
             }
             string record = Path.Combine(staging, InstallerBuild.Latest);
-            string latest = Path.Combine(editionPath, InstallerBuild.Latest);
+            string latest = Path.Combine(outputPath, InstallerBuild.Latest);
             try
             {
                 StorageFiles.ReplaceOrMove(record, latest);
