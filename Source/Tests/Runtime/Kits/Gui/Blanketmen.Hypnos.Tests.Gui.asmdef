@@ -3,7 +3,6 @@
     "rootNamespace": "Blanketmen.Hypnos.Tests.Gui",
     "references": [
         "Blanketmen.Hypnos.Foundation",
-        "Blanketmen.Hypnos",
         "Blanketmen.Hypnos.Gui",
         "UniTask",
         "Unity.InputSystem",

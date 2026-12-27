@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
 using Blanketmen.Hypnos.Gui;
@@ -15,6 +16,17 @@ namespace Blanketmen.Hypnos.Tests.Gui
     {
         private const uint Greeting = 1;
         private const uint Literal = 2;
+
+        private static readonly Dictionary<uint, string> English = new Dictionary<uint, string>
+        {
+            [Greeting] = "Hello {0}",
+            [Literal] = "{name}"
+        };
+        private static readonly Dictionary<uint, string> French = new Dictionary<uint, string>
+        {
+            [Greeting] = "Salut {0}",
+            [Literal] = "{nom}"
+        };
 
         private static TestCaseData[] DirectAssignments()
         {
@@ -36,14 +48,14 @@ namespace Blanketmen.Hypnos.Tests.Gui
             };
         }
 
-        private readonly I18nTextManager manager = I18nTextManager.Instance;
-        private TestLanguages languages;
+        private TestTextSource source;
         private Canvas canvas;
 
         [SetUp]
         public void SetUp()
         {
-            languages = new TestLanguages();
+            source = new TestTextSource(English);
+            GuiText.Source = source;
             canvas = new GameObject("Panel_Greetings", typeof(Canvas)).GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         }
@@ -55,7 +67,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             {
                 Object.DestroyImmediate(canvas.gameObject);
             }
-            languages.Dispose();
+            GuiText.Source = null;
         }
 
         [Test]
@@ -65,7 +77,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             label.SetI18nText(Greeting, "Ada");
             Assert.AreEqual("Hello Ada", label.text);
 
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             Assert.AreEqual("Salut Ada", label.text);
         }
 
@@ -76,7 +88,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             label.SetI18nText(Greeting, "Ada");
             canvas.enabled = false;
 
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             Assert.AreEqual("Salut Ada", label.text);
         }
 
@@ -87,7 +99,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             label.SetI18nText(Greeting, "Ada");
             label.gameObject.SetActive(false);
 
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             label.gameObject.SetActive(true);
             Assert.AreEqual("Salut Ada", label.text);
         }
@@ -98,7 +110,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             canvas.gameObject.SetActive(false);
             GuiText label = CreateLabel();
             label.SetI18nText(Greeting, "Ada");
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             canvas.gameObject.SetActive(true);
             Assert.AreEqual("Salut Ada", label.text);
         }
@@ -110,18 +122,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
             label.SetI18nText(Literal);
             Assert.AreEqual("{name}", label.text);
 
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             Assert.AreEqual("{nom}", label.text);
-        }
-
-        [Test]
-        public void DisposingReleasesTheLanguageAndAllowsReopeningIt()
-        {
-            manager.Dispose();
-            Assert.IsNull(manager.CurrentLanguage);
-            Assert.AreEqual("1", manager.GetText(Greeting));
-            manager.SwitchLanguage("en");
-            Assert.AreEqual("Hello {0}", manager.GetText(Greeting));
         }
 
         [TestCaseSource(nameof(DirectAssignments))]
@@ -132,7 +134,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             Assert.AreEqual("Hello 5", label.text);
             assign(label);
             Assert.AreEqual("Hello 5", label.text);
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             Assert.AreEqual("Hello 5", label.text);
         }
 
@@ -143,7 +145,7 @@ namespace Blanketmen.Hypnos.Tests.Gui
             label.SetI18nText(Greeting, "Ada");
             TMP_Text text = label;
             text.SetText("Manual");
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             Assert.AreEqual("Manual", label.text);
         }
 
@@ -154,45 +156,41 @@ namespace Blanketmen.Hypnos.Tests.Gui
             label.SetI18nText(Greeting, "Ada");
             label.SetText("Count {0}", 5f);
             Assert.AreEqual("Count 5", label.text);
-            manager.SwitchLanguage("fr");
+            source.Switch(French);
             Assert.AreEqual("Count 5", label.text);
         }
 
         [Test]
-        public void MissingLanguagePreservesCurrentTextAndOnlyTheNextSuccessNotifies()
+        public void ReplacingTheSourceUpdatesTextBeforeReturning()
         {
             GuiText label = CreateLabel();
             label.SetI18nText(Greeting, "Ada");
-            int count = 0;
-            string notifiedLanguage = null;
-            string notifiedText = null;
-            void OnLanguageChanged()
-            {
-                count++;
-                notifiedLanguage = manager.CurrentLanguage;
-                notifiedText = manager.GetText(Greeting);
-            }
 
-            manager.LanguageChanged += OnLanguageChanged;
-            try
-            {
-                LogAssert.Expect(LogType.Error, new Regex(".+"));
-                manager.SwitchLanguage("missing");
-                Assert.AreEqual(0, count);
-                Assert.AreEqual("en", manager.CurrentLanguage);
-                Assert.AreEqual("Hello Ada", label.text);
-                Assert.AreEqual("Hello {0}", manager.GetText(Greeting));
+            GuiText.Source = new TestTextSource(French);
+            Assert.AreEqual("Salut Ada", label.text);
+        }
 
-                manager.SwitchLanguage("fr");
-                Assert.AreEqual(1, count);
-                Assert.AreEqual("fr", notifiedLanguage);
-                Assert.AreEqual("Salut {0}", notifiedText);
-                Assert.AreEqual("Salut Ada", label.text);
-            }
-            finally
-            {
-                manager.LanguageChanged -= OnLanguageChanged;
-            }
+        [Test]
+        public void TextShowsItsIdWithoutASource()
+        {
+            GuiText label = CreateLabel();
+            label.SetI18nText(Greeting, "Ada");
+
+            GuiText.Source = null;
+            Assert.AreEqual("1", label.text);
+        }
+
+        [Test]
+        public void TextThatFailsToUpdateDoesNotKeepOthersInTheOldLanguage()
+        {
+            GuiText failing = CreateLabel();
+            failing.SetI18nText(Greeting, "Ada");
+            GuiText label = CreateLabel();
+            label.SetI18nText(Literal);
+
+            LogAssert.Expect(LogType.Error, new Regex(".+"));
+            source.Switch(new Dictionary<uint, string> { [Greeting] = "Salut {0} {1}", [Literal] = "{nom}" });
+            Assert.AreEqual("{nom}", label.text);
         }
 
         private GuiText CreateLabel()

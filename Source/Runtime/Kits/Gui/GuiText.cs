@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -11,6 +12,58 @@ namespace Blanketmen.Hypnos.Gui
     /// </summary>
     public class GuiText : TextMeshProUGUI
     {
+        private static readonly HashSet<GuiText> Texts = new HashSet<GuiText>();
+
+        private static ITextSource source;
+
+        /// <summary>
+        /// Provides the text for IDs. Setting it updates existing text before returning.
+        /// The caller keeps ownership. Without a source, text shows its ID.
+        /// </summary>
+        public static ITextSource Source
+        {
+            get => source;
+            set
+            {
+                if (source != null)
+                {
+                    source.Changed -= OnSourceChanged;
+                }
+                source = value;
+                if (source != null)
+                {
+                    source.Changed += OnSourceChanged;
+                }
+                OnSourceChanged();
+            }
+        }
+
+#if UNITY_EDITOR
+        // Without a domain reload, the source would survive into the next Play Mode session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearSource()
+        {
+            Source = null;
+        }
+#endif
+
+        private static void OnSourceChanged()
+        {
+            foreach (GuiText text in new List<GuiText>(Texts))
+            {
+                try
+                {
+                    text.UpdateTranslation();
+                }
+                catch (Exception exception)
+                {
+                    // An earlier update can destroy the text, after which its name throws but ToString does not.
+                    Logging.ReportException(Logging.HypnosCategory, new InvalidOperationException(
+                        $"{text} cannot show text ID {text.i18nTextId}.", exception));
+                }
+            }
+        }
+
         [SerializeField] private uint i18nTextId;
 
         private string[] arguments;
@@ -40,14 +93,14 @@ namespace Blanketmen.Hypnos.Gui
             base.Awake();
             if (Application.IsPlaying(gameObject))
             {
-                I18nTextManager.Instance.LanguageChanged += OnLanguageChanged;
-                OnLanguageChanged();
+                Texts.Add(this);
+                UpdateTranslation();
             }
         }
 
         protected override void OnDestroy()
         {
-            I18nTextManager.Instance.LanguageChanged -= OnLanguageChanged;
+            Texts.Remove(this);
             base.OnDestroy();
         }
 
@@ -55,7 +108,7 @@ namespace Blanketmen.Hypnos.Gui
         public void SetI18nText(uint id, params string[] args)
         {
             i18nTextId = id;
-            arguments = args == null || args.Length == 0 ? Array.Empty<string>() : (string[])args.Clone();
+            arguments = (string[])args?.Clone();
             RefreshText();
         }
 
@@ -113,24 +166,25 @@ namespace Blanketmen.Hypnos.Gui
             lastTranslation = null;
         }
 
-        private void OnLanguageChanged()
+        private void UpdateTranslation()
         {
+            if (i18nTextId == 0)
+            {
+                return;
+            }
             // A call through a TMP_Text reference bypasses the GuiText setters.
             if (lastTranslation != null && base.text != lastTranslation)
             {
                 ClearBinding();
                 return;
             }
-            if (i18nTextId != 0 || arguments != null)
-            {
-                RefreshText();
-            }
+            RefreshText();
         }
 
         private void RefreshText()
         {
-            string value = I18nTextManager.Instance.GetText(i18nTextId);
-            lastTranslation = arguments == null || arguments.Length == 0 ? value : string.Format(value, arguments);
+            string value = source == null ? i18nTextId.ToString() : source.GetText(i18nTextId);
+            lastTranslation = arguments?.Length > 0 ? string.Format(value, arguments) : value;
             base.text = lastTranslation;
         }
     }
