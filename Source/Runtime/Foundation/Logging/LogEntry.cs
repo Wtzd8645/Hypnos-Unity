@@ -36,8 +36,8 @@ namespace Blanketmen.Hypnos
             params (string Key, string Value)[] fields)
         {
             Kind = kind;
-            Level = level >= LogLevel.Trace && level <= LogLevel.Error ? level : LogLevel.Error;
-            Category = Logging.IsValidCategory(category) ? category : Logging.HypnosCategory;
+            Level = Logging.GetEffectiveLevel(level);
+            Category = Logging.GetEffectiveCategory(category);
             Subject = subject ?? string.Empty;
             Content = content ?? string.Empty;
             Fields = fields == null || fields.Length == 0

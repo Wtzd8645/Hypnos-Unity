@@ -13,6 +13,8 @@ namespace Blanketmen.Hypnos.Tests.Gui
         {
             public uint category;
 
+            public bool IsEnabled(LogLevel level, uint category) => true;
+
             public void Receive(LogEntry entry)
             {
                 category = entry.Category;

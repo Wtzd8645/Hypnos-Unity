@@ -153,11 +153,12 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
 
         [TestCase(false)]
         [TestCase(true)]
-        public void OnlyMatchingEntriesAndErrorsAreDisplayedAndDebugRequiresDiagnosticModeForSaving(bool isDiagnostic)
+        public void OnlyMatchingEntriesAndErrorsPassQueriesAndAreDisplayedAndDebugRequiresDiagnosticModeForSaving(bool isDiagnostic)
         {
             config.MinimumLevel = LogLevel.Info;
             config.IsDiagnosticMode = isDiagnostic;
             manager = new LogManager(config);
+            ILogReceiver receiver = manager;
             List<string> saved = new List<string>();
             foreach (LogLevel level in Enum.GetValues(typeof(LogLevel)))
             {
@@ -172,6 +173,8 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
 
                     console.Clear();
                     string id = $"{level}-{category}";
+                    Assert.AreEqual(isVisible, receiver.IsEnabled(level, category), id);
+                    Assert.AreEqual(isVisible, Logging.When(level, category).HasValue, id);
                     Logging.Record(level, category, Subject, "record-" + id);
                     Logging.Debug(level, category, Subject, "debug-" + id);
 
@@ -228,6 +231,54 @@ namespace Blanketmen.Hypnos.Tests.LogManagement
             string[][] entries = ReadEntries(Directory.GetFiles(directory).Single());
             CollectionAssert.AreEqual(new[] { "first", "second", "third", "fourth" },
                 entries.Where(entry => entry[2] == Subject).Select(entry => entry[3]));
+        }
+
+        [Test]
+        public void TheStrictestFiltersAcceptOnlyErrorQueries()
+        {
+            config.MinimumLevel = LogLevel.Error;
+            config.CategoryFilter = 0;
+            manager = new LogManager(config);
+            ILogReceiver receiver = manager;
+
+            // Logging accepts Error without asking the receiver, so the manager is also asked directly.
+            Assert.IsTrue(receiver.IsEnabled(LogLevel.Error, 2));
+            Assert.IsNotNull(Logging.When(LogLevel.Error, 2));
+            Assert.IsNull(Logging.When(LogLevel.Warning, 2));
+        }
+
+        [Test]
+        public void QueriesFollowFilterChangesImmediately()
+        {
+            manager = new LogManager(config);
+            Assert.IsNotNull(Logging.When(LogLevel.Trace, 2));
+
+            manager.MinimumLevel = LogLevel.Warning;
+            Assert.IsNull(Logging.When(LogLevel.Info, 2));
+            Assert.IsNotNull(Logging.When(LogLevel.Warning, 2));
+
+            manager.CategoryFilter = 4;
+            Assert.IsNull(Logging.When(LogLevel.Warning, 2));
+            Assert.IsNotNull(Logging.When(LogLevel.Warning, 4));
+
+            manager.MinimumLevel = LogLevel.Trace;
+            Assert.IsNotNull(Logging.When(LogLevel.Trace, 4));
+        }
+
+        [Test]
+        public void ARetainedQueryResultIsFilteredByTheMinimumLevelAtTheTimeOfWriting()
+        {
+            manager = new LogManager(config);
+            LogGate? gate = Logging.When(LogLevel.Trace, 2);
+            Assert.IsNotNull(gate);
+            manager.MinimumLevel = LogLevel.Warning;
+            console.Clear();
+
+            gate?.Record(Subject, "record");
+
+            Assert.IsEmpty(console);
+            manager.Dispose();
+            Assert.IsEmpty(ReadContents(Directory.GetFiles(directory).Single()));
         }
 
         [Test]

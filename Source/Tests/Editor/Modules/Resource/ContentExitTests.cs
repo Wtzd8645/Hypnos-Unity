@@ -21,6 +21,8 @@ namespace Blanketmen.Hypnos.Tests.Editor.Resource
         {
             public uint category;
 
+            public bool IsEnabled(LogLevel level, uint category) => true;
+
             public void Receive(LogEntry entry)
             {
                 if (entry.Content.Contains("Late bundle failure"))

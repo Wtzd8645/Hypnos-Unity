@@ -32,8 +32,9 @@ namespace Blanketmen.Hypnos.LogManagement
         private LogFileWriter writer;
         private Exception pendingSavingFailure;
         private bool isDisposed;
-        private LogLevel minimumLevel;
-        private uint categoryFilter;
+        // Queries read these without taking the lock.
+        private volatile LogLevel minimumLevel;
+        private volatile uint categoryFilter;
         private bool isDiagnosticMode;
 
         public LogLevel MinimumLevel
@@ -144,8 +145,8 @@ namespace Blanketmen.Hypnos.LogManagement
             PrintEvent(started);
         }
 
-        private bool IsVisible(LogEntry entry) =>
-            entry.Level == LogLevel.Error || (entry.Level >= minimumLevel && (categoryFilter & entry.Category) != 0);
+        private bool IsVisible(LogLevel level, uint category) =>
+            level == LogLevel.Error || (level >= minimumLevel && (categoryFilter & category) != 0);
 
         private void Save(LogEntry entry)
         {
@@ -195,12 +196,14 @@ namespace Blanketmen.Hypnos.LogManagement
 
         private void PrintEvent(LogEntry entry)
         {
-            if (IsVisible(entry))
+            if (IsVisible(entry.Level, entry.Category))
             {
                 Print(entry);
             }
             ReportSavingFailure();
         }
+
+        bool ILogReceiver.IsEnabled(LogLevel level, uint category) => IsVisible(level, category);
 
         void ILogReceiver.Receive(LogEntry entry) => Write(entry, true);
 
@@ -227,7 +230,7 @@ namespace Blanketmen.Hypnos.LogManagement
         {
             lock (gate)
             {
-                if (!IsVisible(entry))
+                if (!IsVisible(entry.Level, entry.Category))
                 {
                     return;
                 }
