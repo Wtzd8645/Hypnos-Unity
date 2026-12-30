@@ -1,6 +1,6 @@
 # 日誌分類由遊戲以位元定義，建立模組時傳入
 
-使用 Hypnos Logging（C#）的遊戲以位元列舉定義自己的[分類](../../glossary/logging.md#log-category)，並在建立各個 Hypnos 模組時指定該模組使用的分類。Hypnos 只保留一個位元供自己使用，也作為模組未指定分類時的預設值。這項決定依據[設計準則](criteria.md)中的跨專案使用（G1）與分級與篩選（G5）需求。
+使用 Hypnos Logging（C#）的遊戲以位元列舉定義自己的[分類](../../glossary/logging.md#log-category)，並在建立各個 Hypnos 模組時指定該模組使用的分類。Hypnos 只保留一個位元供自己使用，也作為模組未指定分類時的預設值。這項決定依據[日誌寫入入口設計準則](../foundation/criteria-logging-entry.md)中的分類由遊戲定義（G2），以及 [Logging 設計準則](criteria.md)中的跨專案使用（G1）與篩選（G2）需求。
 
 各遊戲使用的模組與功能不同，只有遊戲知道完整的分類清單。由遊戲統一分配位元，Hypnos 就不必認得任何模組或遊戲功能，兩邊也不會各自使用同一個位元。位元列舉還能在 Inspector 直接勾選要顯示的分類。
 

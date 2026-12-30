@@ -1,6 +1,6 @@
 # Chrono 設計準則
 
-本準則適用於 Hypnos Chrono 模組（C#），以及 Foundation 的[裝置時間](../../glossary/chrono.md#device-time)讀取入口。
+本準則適用於 Hypnos Chrono 模組（C#）。
 
 ## Goals
 
@@ -28,11 +28,7 @@
 
 使用端能依[對時樣本](../../glossary/chrono.md#sync-sample)取得[遠端時間](../../glossary/chrono.md#remote-time)，精度足供模擬同步（毫秒級）。估計值不倒退，修正時不產生可察覺的跳動，無法維持時使用端能得知。尚未同步時不提供估計。
 
-### G7 讀取裝置時間
-
-需要裝置時間的程式能從任何執行緒讀取。測試可指定讀到的時間。
-
-### G8 相容範圍
+### G7 相容範圍
 
 模組相容於 Unity 6.7 以上版本、.NET Standard 2.1 與 IL2CPP，支援 Standalone 與 Android ARM64。
 
@@ -40,7 +36,5 @@
 
 - 固定步長時間的管理，沿用引擎。
 - 把個別時鐘的流速套用到 Animator、粒子等引擎元件。
-- 判斷裝置時間是否可信。
-- 讓不引用 Unity 的模組（例如 Network）讀取裝置時間。
 - 遊戲世界內的曆法。
 - 跨執行保存時間。

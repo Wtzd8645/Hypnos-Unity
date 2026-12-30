@@ -1,10 +1,10 @@
 # 裝置時間的讀取入口在 Foundation，Chrono 不提供來源
 
-Hypnos（C#）將[裝置時間](../../glossary/chrono.md#device-time)的讀取入口與來源介面放在 Foundation，沒有接上來源時回傳系統時間。Chrono 模組不提供來源。這項決定適用於所有讀取裝置時間的程式，依據[設計準則](criteria.md)中的讀取裝置時間（G7）需求。
+Hypnos（C#）將[裝置時間](../../glossary/chrono.md#device-time)的讀取入口與來源介面放在 Foundation，沒有接上來源時回傳系統時間。Chrono 模組不提供來源。這項決定適用於所有讀取裝置時間的程式，依據[裝置時間設計準則](criteria-device-time.md)中的讀取裝置時間（G1）與測試可控（G2）需求。
 
 Hypnos 的模組之間不能互相依賴，因此裝置時間若由 Chrono 提供，Local Storage 等其他模組就無法讀取。讀取系統時間只是標準函式庫功能的包裝，不屬於單一技術領域，適合放在 Foundation。入口放在 Foundation 後，引用 Foundation 的各層都以相同方式讀取。這與[日誌的寫入入口](../logging/decision-layer-division.md)採相同的劃分。
 
-Chrono 沒有要加在系統時間之上的行為，所以不接上來源。入口保留來源介面，測試可以替換，改由模組提供校正後的時間時也不必修改讀取的程式。
+Chrono 沒有要加在系統時間之上的行為，所以不接上來源。入口保留來源介面，只供測試替換讀到的時間。校正過的時間屬於[遠端時間](../../glossary/chrono.md#remote-time)，不經由這個入口提供。
 
 ## Rejected Alternatives
 
